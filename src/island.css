@@ -186,3 +186,33 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; border-radius: 8
 }
 
 @media (max-width: 760px) { .film { padding: 6px 10px; font-size: 0.8rem; } }
+
+/* ── sci-fi movie theme additions */
+.panel__slug { font-family: var(--font-head); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.14em; color: var(--ink-3); text-transform: uppercase; margin: 2px 0 8px; }
+.toast.is-note { background: #fff9e8; border-color: var(--ink); max-width: min(640px, 92vw); text-align: left; }
+.toast__note { display: block; font-family: 'Caveat', var(--font-body); font-weight: 700; font-size: 1.35rem; line-height: 1.35; color: #4a3320; }
+.toast__note b { display: block; font-family: var(--font-head); font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--orange-2); margin-bottom: 4px; }
+.wish__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; }
+.wish__h { font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; margin-bottom: 10px; }
+.wish__list li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; font-weight: 700; color: var(--ink); border-bottom: 2px dashed rgba(201, 154, 106, 0.35); }
+.wish__list li i { font-style: normal; color: var(--green); font-weight: 800; }
+.wish__list li b { margin-left: auto; font-family: var(--font-head); font-size: 0.75rem; color: var(--ink-3); }
+.wish__list:not(.wish__list--done) li i { color: var(--orange-2); }
+.wish__list:not(.wish__list--done) li span { font-family: 'Caveat', var(--font-body); font-size: 1.3rem; font-weight: 700; }
+.wish__form { margin-top: 26px; padding: 18px; border: 3px dashed var(--line); border-radius: 18px; background: #fff9e8; }
+.wish__hint { font-size: 0.9rem; color: var(--ink-2); font-weight: 600; margin: 6px 0 12px; }
+.wish__form textarea, .wish__form input { width: 100%; border: 3px solid var(--ink); border-radius: 12px; padding: 10px 12px; font: 700 1rem var(--font-body); color: var(--ink); background: #fff; resize: vertical; }
+.wish__form textarea { font-family: 'Caveat', var(--font-body); font-size: 1.35rem; }
+.wish__row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 10px; }
+.wish__send { margin-top: 12px; font-size: 1rem; padding: 12px 28px; }
+.wish__status { margin-top: 10px; font-weight: 700; color: var(--ink-2); min-height: 1.2em; }
+.wish__status a { color: var(--orange-2); }
+.films { display: flex; flex-direction: column; margin-top: 14px; }
+.filmrow { display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 12px 0; border-top: 3px dashed rgba(201, 154, 106, 0.35); }
+.filmrow:first-child { border-top: 0; }
+.filmrow__idx { font-family: var(--font-head); font-weight: 700; color: var(--ink-3); padding-top: 3px; }
+.filmrow__title { font-family: var(--font-head); font-weight: 700; font-size: 1.15rem; }
+.filmrow__title small { color: var(--ink-3); font-weight: 600; margin-left: 6px; }
+.filmrow__line { color: var(--ink-2); font-weight: 600; font-size: 0.95rem; margin-top: 2px; }
+.title__cast--soft { opacity: 0.9; font-style: italic; font-weight: 500; }
+@media (max-width: 700px) { .wish__grid { grid-template-columns: 1fr; } .wish__row { grid-template-columns: 1fr; } }

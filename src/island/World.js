@@ -13,6 +13,7 @@ import { toon } from './materials.js';
 import * as P from './Island.js';
 import { buildInterior, updateInterior, ROOM } from './Interior.js';
 import * as SF from './SciFi.js';
+import { memories, films } from '../content.js';
 import { Life } from './Life.js';
 import { Npc } from './Npc.js';
 
@@ -164,6 +165,17 @@ export class World {
   _sky() {
     this.skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { uNight: { value: 0 }, uTime: { value: 0 } }, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, fog: false });
     this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(300, 24, 12), this.skyMat));
+    // a ringed planet that fades in at night
+    const planet = new THREE.Group();
+    const pm = new THREE.MeshBasicMaterial({ color: 0xc9b8ff, transparent: true, opacity: 0, fog: false });
+    const rm = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0, side: THREE.DoubleSide, fog: false });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), pm);
+    const ringP = new THREE.Mesh(new THREE.RingGeometry(12, 17, 40), rm);
+    ringP.rotation.x = Math.PI / 2.6;
+    planet.add(ball, ringP);
+    planet.position.set(-95, 62, -140);
+    this.scene.add(planet);
+    this.planet = { pm, rm, g: planet };
     this.clouds = [];
     for (let i = 0; i < 12; i++) {
       const c = P.cloud();
@@ -265,7 +277,8 @@ export class World {
     this.addInteract('thoughts', 'Campfire — Thoughts', new THREE.Vector3(-13.5, 0, 5.5), 3.2);
     // decor
     this.clock = place(P.clockTower(), -9.5, -9.5, 0.3);
-    place(P.well(), 9.5, -9, -0.2);
+    this.well = place(P.well(), 9.5, -9, -0.2);
+    this.addInteract('wishes', 'Wishing well — make a wish', new THREE.Vector3(9.5, 0, -9), 2.2);
     place(P.barrel(), -7.5, -11.5, 0.4);
     place(P.barrel(), -6.6, -11.2, 1.2);
     for (const [x, z] of [[-8.2, -1.5], [12, -4.5], [5.2, 8.2], [-15, -2], [16.5, -7]]) { const ap = P.apple(0.9 + Math.random() * 0.3); ap.position.set(x, 0, z); this.scene.add(ap); }
@@ -352,12 +365,31 @@ export class World {
     egg('42', 'A neatly folded towel', new THREE.Vector3(6.0, 0, 10.3), 1.5, 'A towel. Always know where your towel is. The answer, by the way, is 42. 🧣');
     // patrol drones
     for (const c of [{ x: 0, z: 1 }, { x: -9, z: 6 }]) { const d = SF.patrolDrone(c.x < 0 ? '#ff7bb8' : '#5ff0ff'); d.userData.center = c; this.scene.add(d); S.drones.push(d); }
+    // open-air cinema on the far bank
+    S.cinema = place(SF.cinema(films.map((f) => f.title)), 2.2, 23.2, 0);
+    S.holos.push(...S.cinema.userData.holo);
+    this.addInteract('films', 'Open-air cinema — now showing', new THREE.Vector3(2.2, 0, 25.4), 2.4);
+    // golden memory sparks — first-person notes woven into the world
+    S.sparks = [];
+    const sparkSpots = { firstMachine: [1.6, -2.0], grind: null, trophy: [13.0, 6.2], teaching: [-4.9, 5.9], whysci: [-1.2, 24.8], island: [-13.2, -6.3] };
+    for (const mem of memories) {
+      const spot = sparkSpots[mem.key];
+      let pos;
+      if (mem.key === 'grind') pos = new THREE.Vector3(this.interiorOrigin?.x ?? 0, 0, 0); // placed after interior exists
+      if (!spot && mem.key !== 'grind') continue;
+      const sp = SF.memorySpark();
+      if (spot) { sp.position.set(spot[0], 0, spot[1]); pos = new THREE.Vector3(spot[0], 0, spot[1]); }
+      this.scene.add(sp);
+      S.sparks.push(sp);
+      if (spot) this.addInteract('mem:' + mem.key, 'A small golden spark', pos, 1.5, null, null, { mem });
+      else sp.userData.pending = mem;
+    }
 
     // villagers
     this.npcs = [
       new Npc(this.scene, { url: '/models/kenney/character-male-e.glb', pos: { x: -6.4, z: 2.45 }, heading: 0, mode: 'sit', seatY: 0.6, name: 'Aarav', lines: ['Yash taught our batch RAG pipelines last week. My retriever finally retrieves! 📚', 'He keeps saying “measure first”. Annoyingly correct.'] }),
       new Npc(this.scene, { url: '/models/kenney/character-female-c.glb', pos: { x: 4.2, z: 8.3 }, heading: -0.6, mode: 'idle', name: 'Mira', lines: ['Shh — debugging a vector DB. Yash says the bug is always in the chunking. 🎧', 'He mentored 200 of us. I am the one with the headphones.'] }),
-      new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Rohan', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]], lines: ['Beautiful day for an AR demo! 🥽', 'Have you met the duck? It beeps. Yash built it. Obviously.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Tara', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]], lines: ['Beautiful day for an AR demo! 🥽', 'Have you met BUD-E? Big eyes, bigger heart. Yash built him. Obviously.'] }),
     ];
     this.npcs.forEach((n, i) => this.addInteract('npc:' + i, `Talk to ${n.name}`, null, 1.8, null, () => n.pos, { npc: n }));
 
@@ -453,7 +485,10 @@ export class World {
     this.player = new Player(this.scene, this.physics, this.spawn);
     this.duck = new Duck(this.scene, this.physics, { x: 2.5, z: 20.5 });
     this.ball = new Ball(this.scene, this.physics, { x: -2.5, z: 9 });
-    this.addInteract('duck', 'Pet QUACK-E', null, 1.8, () => this.duck.pet(), () => this.duck.pos);
+    this.addInteract('duck', 'Say hi to BUD-E', null, 1.9, () => this.duck.pet(), () => this.duck.pos);
+    // the 'grind' memory spark lives inside, near the bed
+    const pend = this.sf.sparks.find((s) => s.userData.pending);
+    if (pend) { const m = pend.userData.pending; pend.position.set(this.interiorOrigin.x - ROOM.w / 2 + 3.4, 0, this.interiorOrigin.z + 2.6); this.addInteract('mem:' + m.key, 'A small golden spark', pend.position.clone(), 1.5, null, null, { mem: m }); pend.userData.pending = null; }
   }
 
   addInteract(key, label, pos, radius, action = null, posFn = null, opts = {}) {
@@ -493,6 +528,8 @@ export class World {
     this.ambient.intensity = THREE.MathUtils.lerp(0.12, 0.06, n);
     this.scene.fog.color.setHex(0xcfe4f7).lerp(new THREE.Color(0x141426), n);
     this.scene.environmentIntensity = THREE.MathUtils.lerp(0.35, 0.1, n);
+    this.planet.pm.opacity = n * 0.85;
+    this.planet.rm.opacity = n * 0.5;
     for (const l of this.lanterns) l.userData.lamp.material.emissiveIntensity = 0.35 + n * 1.8;
     for (const l of this.lanternLights) l.intensity = n * 7;
     this.house.userData.lights.forEach((l) => (l.intensity = n * 8));
@@ -574,6 +611,7 @@ export class World {
     this.clock.userData.hands[0].rotation.z = -((now.getHours() % 12) / 12 + now.getMinutes() / 720) * Math.PI * 2;
     this.clock.userData.hands[1].rotation.z = -(now.getMinutes() / 60) * Math.PI * 2;
     for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 110) c.position.x = -110; }
+    this.planet.g.rotation.y = t * 0.02;
     updateInterior(this.interior.anim, t, dt, this.night);
     SF.updateSciFi(this.sf, t, dt, this.night, this.player.pos);
     this.life.update(dt, t, this.night);

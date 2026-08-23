@@ -14,6 +14,25 @@ export class Life {
     this._fireflies(quality === 'high' ? 90 : 40);
     if (chimney) this._smoke(chimney);
     if (cup) this._steam(cup);
+    this._stars();
+  }
+
+  _stars() {
+    this.stars = [];
+    for (let i = 0; i < 2; i++) {
+      const geo = new THREE.CylinderGeometry(0.02, 0.14, 7, 6);
+      geo.rotateZ(Math.PI / 2);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xfff4cf, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.visible = false;
+      this.scene.add(m);
+      this.stars.push({ m, t: -1, next: 6 + i * 9 });
+    }
+  }
+
+  /** fire a shooting star right now (used when a visitor makes a wish) */
+  wishStar() {
+    const s = this.stars?.find((x) => x.t < 0) || this.stars?.[0];
+    if (s) { s.t = 0; s.force = true; }
   }
 
   _butterflies(n) {
@@ -127,6 +146,27 @@ export class Life {
       const a = t * u.sp * u.dir + u.ph;
       f.position.set(u.pond.x + Math.cos(a) * u.pond.rx * u.r, -0.12 + Math.sin(t * 3 + u.ph) * 0.05, u.pond.z + Math.sin(a) * u.pond.rz * u.r);
       f.rotation.y = -a + (u.dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+    }
+    // shooting stars (night — or whenever someone makes a wish)
+    for (const s of this.stars || []) {
+      if (s.t < 0) {
+        s.next -= dt;
+        if (s.next <= 0 && night > 0.5) { s.t = 0; s.force = false; s.next = 10 + Math.random() * 18; }
+      } else {
+        s.t += dt;
+        const u = s.t / 1.1;
+        if (u >= 1) { s.t = -1; s.m.visible = false; if (s.force) s.next = 10 + Math.random() * 18; }
+        else {
+          if (!s.m.visible) {
+            s.ax = (Math.random() - 0.5) * 60; s.ay = 26 + Math.random() * 8; s.az = -30 - Math.random() * 20;
+            s.dx = -14 - Math.random() * 10; s.dy = -7 - Math.random() * 3;
+          }
+          s.m.visible = true;
+          s.m.position.set(s.ax + s.dx * u, s.ay + s.dy * u, s.az);
+          s.m.rotation.z = Math.atan2(s.dy, s.dx);
+          s.m.material.opacity = Math.sin(u * Math.PI) * (s.force ? 0.95 : 0.55 + night * 0.4);
+        }
+      }
     }
     // fireflies
     this.fireMat.uniforms.uTime.value = t;

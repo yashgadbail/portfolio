@@ -226,14 +226,89 @@ export const skills = [
   'C++', 'HPC', 'Networking', 'Computer Vision', 'Figma', 'Blender', 'GSAP',
 ];
 
+/**
+ * ── Memories — small first-person notes woven into the world.
+ *    They appear as handwritten notes when you touch the golden sparks.
+ *    TODO: drafted from what is publicly known — rewrite in your own words.
+ */
+export const memories = [
+  {
+    key: 'firstMachine', place: 'at the front door',
+    text: 'I still remember the first time a computer did what I told it to. Not what I hoped — what I SAID. It felt like a conversation starting. I never let it end.', // TODO
+  },
+  {
+    key: 'grind', place: 'by the bed',
+    text: 'Chai at 2 am. Formulas on the mirror. Everyone said pick one — CS or AI. I picked both, because curiosity does not queue politely.', // TODO
+  },
+  {
+    key: 'trophy', place: 'at the trophy stump',
+    text: 'When they called my name I looked around for another Yash. A trophy is the visible tip of a thousand invisible evenings. I keep it outside to remember the evenings, not the metal.', // TODO
+  },
+  {
+    key: 'teaching', place: 'by the picnic table',
+    text: 'A student’s pipeline finally worked today. The look on her face was better than any demo I ever shipped. Teaching is just debugging hope.', // TODO
+  },
+  {
+    key: 'whysci', place: 'at the cinema',
+    text: 'People ask why I rewatch the same films. Because Interstellar is love with equations in it. Because a little robot chose to care. Sci-fi is not my escape — it is my job description.', // TODO
+  },
+  {
+    key: 'island', place: 'at the rocket pad',
+    text: 'I built this island the way I think: a warm little world with rockets in the garden. If you found this note, you are the curious kind. Stay that way. Say hi before you go.', // TODO
+  },
+];
+
+/**
+ * ── Wish list — kept at the wishing well.
+ *    done: what life already gave me · someday: what I am still wishing for.
+ *    TODO: make these truly yours.
+ */
+export const wishes = {
+  done: [
+    { text: 'Qualify GATE — twice, in the same year', year: '2024' },
+    { text: 'Graduate with a 9.9 CGPA', year: '2024' },
+    { text: 'Guide 200+ students into tech', year: '2025' },
+    { text: 'Become Employee of the Year', year: '2026' },
+    { text: 'Build a robot buddy (hello, BUD-E)', year: '2026' },
+    { text: 'Win a science exhibition with four projects at once', year: '2023' },
+  ],
+  someday: [
+    'Publish a research paper someone cites at 2 am',            // TODO
+    'Build something a million people quietly rely on',          // TODO
+    'Watch a rocket launch with my own eyes',                    // TODO
+    'Make a short film — sci-fi, obviously',                     // TODO
+    'See the aurora, and think of wormholes',                    // TODO
+    'Teach in 10 cities. Then 10 countries.',                    // TODO
+    'Build an AI lab of my own — with a chai machine',           // TODO
+    'Thank everyone properly. This list is a start.',            // TODO
+  ],
+};
+
+/**
+ * ── Favourite films — shown at the open-air cinema.
+ *    TODO: reorder / replace with your true list; the line is why it matters to YOU.
+ */
+export const films = [
+  { title: 'Interstellar', year: 2014, line: 'Love, gravity and a robot with a humour setting. The reason half my code has TARS in the comments.' },
+  { title: 'Back to the Future', year: 1985, line: 'The hover car in my garden runs on this film. 88 mph is a lifestyle.' },
+  { title: 'The Martian', year: 2015, line: 'The most honest engineering movie ever made: try, fail, document, try again.' },
+  { title: '2001: A Space Odyssey', year: 1968, line: 'The monolith outside is my reminder that good design needs no manual.' },
+  { title: 'WALL·E', year: 2008, line: 'A robot that chose to care. BUD-E’s entire personality brief.' },
+  { title: 'Inception', year: 2010, line: 'The top on my picnic table has not fallen yet. I check every morning.' },
+  { title: 'Her', year: 2013, line: 'The gentlest warning about the things I build. I think about it a lot.' },
+  { title: 'Jurassic Park', year: 1993, line: '“Could vs should” — the whole ethics course in one T-rex.' },
+];
+
 /** Section copy */
 export const sections = {
-  about: { eyebrow: '01 — About', heading: 'A research guy who does coding' },
-  thoughts: { eyebrow: '02 — Thoughts', heading: 'How I think' },
-  achievements: { eyebrow: '03 — Achievements', heading: 'Milestones' },
-  projects: { eyebrow: '04 — Work', heading: 'Selected projects' },
-  skills: { eyebrow: '05 — Skills', heading: 'Skills & experience' },
-  education: { eyebrow: '06 — Education', heading: 'Degrees & certifications' },
-  notes: { eyebrow: '07 — Notes', heading: 'Community & small things' },
-  contact: { eyebrow: '08 — Contact', heading: "Let's build something magical" },
+  about: { eyebrow: 'SCENE 01 · ABOUT', slug: 'INT. YASH’S HOUSE — GOLDEN HOUR', heading: 'A research guy who does coding' },
+  thoughts: { eyebrow: 'SCENE 02 · VOICE-OVER', slug: 'EXT. CAMPFIRE — NIGHT', heading: 'How I think' },
+  achievements: { eyebrow: 'SCENE 03 · TROPHIES', slug: 'EXT. TROPHY STUMP — DAY', heading: 'Milestones' },
+  projects: { eyebrow: 'SCENE 04 · THE WORK', slug: 'INT. HOME OFFICE — MONITOR GLOW', heading: 'Selected projects' },
+  skills: { eyebrow: 'SCENE 05 · TRAINING MONTAGE', slug: 'INT. WHITEBOARD — CONTINUOUS', heading: 'Skills & experience' },
+  education: { eyebrow: 'SCENE 06 · ORIGIN STORY', slug: 'INT. BOOKSHELF — FLASHBACK', heading: 'Degrees & certifications' },
+  notes: { eyebrow: 'SCENE 07 · POST-CREDITS', slug: 'INT. FRIDGE DOOR — WARM LIGHT', heading: 'Community & small things' },
+  contact: { eyebrow: 'FINAL SCENE · CONTACT', slug: 'EXT. MAILBOX — SUNSET', heading: 'Let’s build something magical' },
+  wishes: { eyebrow: 'WISH LIST', slug: 'EXT. WISHING WELL — STARLIGHT', heading: 'Done & someday' },
+  films: { eyebrow: 'NOW SHOWING', slug: 'EXT. OPEN-AIR CINEMA — DUSK', heading: 'Films that built me' },
 };

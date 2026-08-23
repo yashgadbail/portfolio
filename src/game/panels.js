@@ -1,4 +1,4 @@
-import { profile, thoughts, achievements, experience, projects, skills, sections, education, certifications, notes } from '../content.js';
+import { profile, thoughts, achievements, experience, projects, skills, sections, education, certifications, notes, wishes, films } from '../content.js';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -6,6 +6,7 @@ const esc = (s) =>
 const head = (key, extra = '') => `
   <header class="panel__head">
     <p class="panel__eyebrow">${esc(sections[key].eyebrow)}</p>
+    ${sections[key].slug ? `<p class="panel__slug">${esc(sections[key].slug)}</p>` : ''}
     <h2 class="panel__title">${esc(sections[key].heading)}</h2>
     ${extra}
   </header>`;
@@ -119,6 +120,46 @@ export const PANELS = {
           <p class="card__body">${esc(n.body)}</p>
         </article>`).join('')}
     </div>`,
+
+  wishes: () => `
+    ${head('wishes')}
+    <div class="wish__grid">
+      <div>
+        <h3 class="wish__h">Came true ✓</h3>
+        <ul class="wish__list wish__list--done">
+          ${wishes.done.map((w) => `<li><i>✓</i><span>${esc(w.text)}</span><b>${esc(w.year)}</b></li>`).join('')}
+        </ul>
+      </div>
+      <div>
+        <h3 class="wish__h">Someday ✦</h3>
+        <ul class="wish__list">
+          ${wishes.someday.map((w) => `<li><i>☆</i><span>${esc(w)}</span></li>`).join('')}
+        </ul>
+      </div>
+    </div>
+    <form class="wish__form" data-wish-form>
+      <h3 class="wish__h">🌠 Toss your own wish into the well</h3>
+      <p class="wish__hint">Dreaming of building something — with AI or otherwise? Tell me. Every wish lands in my inbox, and I read all of them.</p>
+      <textarea name="message" required maxlength="1200" rows="3" placeholder="I wish to build…"></textarea>
+      <div class="wish__row">
+        <input name="name" type="text" maxlength="80" placeholder="Your name (optional)" />
+        <input name="reply" type="text" maxlength="120" placeholder="Email / link, if you want a reply (optional)" />
+      </div>
+      <button class="btn btn--go wish__send" type="submit">Toss the coin</button>
+      <p class="wish__status" data-wish-status></p>
+    </form>`,
+
+  films: () => `
+    ${head('films')}
+    <p class="panel__lead">The projector on the far bank plays these on loop. Each one is a small reason this island exists.</p>
+    <ol class="films">
+      ${films.map((f, i) => `
+        <li class="filmrow">
+          <span class="filmrow__idx">${String(i + 1).padStart(2, '0')}</span>
+          <div><h3 class="filmrow__title">${esc(f.title)} <small>${esc(String(f.year))}</small></h3>
+          <p class="filmrow__line">${esc(f.line)}</p></div>
+        </li>`).join('')}
+    </ol>`,
 
   contact: () => `
     ${head('contact')}

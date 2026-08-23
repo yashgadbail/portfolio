@@ -15,7 +15,7 @@ $$('[data-first]').forEach((el) => (el.textContent = profile.firstName));
 let world, input, audio;
 let state = 'loading'; // loading | title | play | panel | help | fade
 const visited = new Set();
-const ORDER = ['about', 'projects', 'skills', 'education', 'notes', 'achievements', 'thoughts', 'contact'];
+const ORDER = ['about', 'projects', 'skills', 'education', 'notes', 'achievements', 'thoughts', 'wishes', 'films', 'contact'];
 const EGGS_TOTAL = 12;
 const eggs = new Set();
 const EGG_NAMES = { rocket: 'Launch pad 🚀', contact: 'Satellite dish 📡', monolith: 'Black monolith', delorean: 'Hover car (88 mph)', hoverboard: 'Pink hoverboard', tardis: 'Blue police box', droid: 'Beeping droid', top: 'Spinning top', 42: 'The towel', hal: 'Red eye on the rack', pills: 'Red pill / blue pill', tars: 'Walking slab robot' };
@@ -74,7 +74,7 @@ function start() {
   state = 'play';
   input.enabled = true;
   input.clearPressed();
-  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. QUACK-E the robo-duck is friendly, and there are 12 movie references hidden around. 🎬`); }, 2600);
+  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. BUD-E will tag along — and there are 12 movie references and 6 golden memories hidden around. 🎬`); }, 2600);
 }
 function openHelp() { if (state !== 'play') return; state = 'help'; renderEggList(); $('.help').classList.add('is-on'); audio.pop(); }
 function closeHelp() { if (state !== 'help') return; state = 'play'; $('.help').classList.remove('is-on'); input.clearPressed(); audio.close(); }
@@ -85,6 +85,7 @@ function openPanel(key) {
   $('.popup').dataset.key = key;
   $('.popup').classList.add('is-on');
   $('.popup__body').scrollTop = 0;
+  if (key === 'wishes') wireWishForm();
   state = 'panel';
   input.enabled = false;
   audio.pop(1.1);
@@ -134,6 +135,45 @@ function goTo(key) {
   audio.pop(0.9);
 }
 
+/** a handwritten note from Yash */
+function memoryToast(mem) {
+  const el = $('.toast');
+  el.innerHTML = `<span class="toast__note"><b>· a memory, ${mem.place} ·</b>${mem.text}</span>`;
+  el.classList.add('is-on', 'is-note');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-on', 'is-note'), 9000);
+}
+
+/** the wishing well form → lands in Yash's inbox (FormSubmit relay) */
+function wireWishForm() {
+  const form = $('[data-wish-form]');
+  if (!form) return;
+  const status = $('[data-wish-status]');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = form.message.value.trim();
+    if (!msg) return;
+    status.textContent = 'Tossing the coin…';
+    form.querySelector('.wish__send').disabled = true;
+    try {
+      const res = await fetch('https://formsubmit.co/ajax/' + profile.email, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ _subject: '🌠 A wish from the island', wish: msg, name: form.name.value || 'Anonymous wisher', reply_to: form.reply.value || '—', _template: 'table', _captcha: 'false' }),
+      });
+      if (!res.ok) throw new Error('relay said no');
+      status.textContent = '✨ Splash. Your wish is in the well — it will find me.';
+      form.message.value = '';
+      audio.chime();
+      world.life.wishStar();
+      setTimeout(() => { closePanel(); toast('🌠 Look up — that one is yours.'); }, 900);
+    } catch {
+      status.innerHTML = 'The well is sleepy. Send it directly: <a href="mailto:' + profile.email + '?subject=' + encodeURIComponent('🌠 A wish from the island') + '&body=' + encodeURIComponent(msg) + '">email your wish</a>.';
+    }
+    form.querySelector('.wish__send').disabled = false;
+  });
+}
+
 let toastTimer;
 function toast(html, ms = 4200) {
   const el = $('.toast');
@@ -163,7 +203,7 @@ function interact(it) {
       fade(() => world.exitHouse());
       return;
     case 'duck':
-      it.action(); audio.beepQuack(); toast('QUACK-E: <b>beep. quack. beep.</b> ❤️ (affection levels: 100%)');
+      it.action(); audio.coo(); toast('BUD-E: <b>ooo—EE?</b> ❤️ (he knows your face now. you are friends.)');
       return;
     case 'lamp':
       it.action(); audio.switchClick(); toast(world.nightTarget ? 'Good night 🌙' : 'Good morning ☀️');
@@ -192,6 +232,7 @@ function interact(it) {
       else { world.player.sitAt(it.sit, it.sit.heading); audio.pop(0.7); toast('Ahh. Comfy. (move to get up)'); }
       return;
     default:
+      if (it.key.startsWith('mem:')) { audio.chime(); memoryToast(it.mem); return; }
       if (it.key.startsWith('egg:')) { foundEgg(it); return; }
       if (it.key.startsWith('npc:')) { const line = it.npc.talk(); audio.pop(1.5); toast(`<b>${it.npc.name}:</b> ${line}`, 5200); return; }
       if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); }
@@ -245,7 +286,7 @@ function loop() {
     if (it) {
       const seated = world.player.mode !== 'free';
       const pos = seated ? world.player.pos.clone() : (it.posFn ? it.posFn() : it.pos).clone();
-      pos.y += it.key === 'duck' ? 1.6 : seated ? 3.4 : it.key.startsWith('npc:') ? 2.8 : it.key === 'egg:droid' ? 1.9 : 2.4;
+      pos.y += it.key === 'duck' ? 2.3 : seated ? 3.4 : it.key.startsWith('npc:') ? 2.8 : it.key === 'egg:droid' ? 1.9 : it.key.startsWith('mem:') ? 1.9 : 2.4;
       const s = world.project(pos);
       promptEl.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       let label = it.label;

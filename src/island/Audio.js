@@ -114,7 +114,27 @@ export class Audio {
     o.start(t); o.stop(t + 0.18);
   }
 
-  /** robo-duck: two chirpy beeps + a quack-ish sweep */
+  /** BUD-E: warm curious coo — a little rising "ooo-ee?" */
+  coo() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(340, t);
+    o.frequency.exponentialRampToValueAtTime(720, t + 0.28);
+    o.frequency.exponentialRampToValueAtTime(560, t + 0.45);
+    const v = this.ctx.createOscillator(); v.type = 'sine'; v.frequency.value = 9;
+    const vg = this.ctx.createGain(); vg.gain.value = 14;
+    v.connect(vg); vg.connect(o.frequency);
+    this._env(o, t, 0.03, 0.5, 0.4);
+    o.start(t); o.stop(t + 0.6); v.start(t); v.stop(t + 0.6);
+    const o2 = this.ctx.createOscillator(); o2.type = 'sine';
+    o2.frequency.setValueAtTime(760, t + 0.5);
+    o2.frequency.exponentialRampToValueAtTime(1050, t + 0.68);
+    this._env(o2, t + 0.5, 0.02, 0.25, 0.3);
+    o2.start(t + 0.5); o2.stop(t + 0.85);
+  }
+
+  /** legacy robo-duck chirp */
   beepQuack() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

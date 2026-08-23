@@ -207,6 +207,58 @@ export function patrolDrone(color = '#5ff0ff') {
   return g;
 }
 
+/** open-air cinema: screen, projector on a stump, log benches */
+export function cinema(filmTitles = []) {
+  const g = new THREE.Group();
+  // screen with wooden frame
+  const frame = mesh(RB(5.2, 3.2, 0.25, 0.08), toon('#ffffff', { map: woodTexture('#b77a44', '#7b4b27') }));
+  frame.position.y = 2.2; g.add(frame);
+  const screenTex = boardTexture({
+    w: 640, h: 384, bg: '#101321', color: '#fff6e3', font: '800 44px Fredoka, Nunito, Arial', pad: 36, align: 'center',
+    lines: [{ text: 'NOW SHOWING', color: '#ffd166', font: '800 52px Fredoka, Arial' }, '', { text: 'YASH’S FAVOURITES', font: '700 34px Nunito, Arial' }, { text: filmTitles.slice(0, 3).join(' · '), color: '#9fdcff', font: '600 22px Nunito, Arial' }, { text: filmTitles.slice(3, 6).join(' · '), color: '#9fdcff', font: '600 22px Nunito, Arial' }],
+    draw: (x, w, h) => { x.strokeStyle = 'rgba(255,255,255,0.25)'; x.lineWidth = 3; x.setLineDash([14, 10]); x.strokeRect(14, 14, w - 28, h - 28); x.setLineDash([]); for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect((i * 97) % w, (i * 53) % h, 2, 2); } },
+  });
+  const screen = mesh(G.box(4.7, 2.7, 0.06), toon('#ffffff', { map: screenTex, emissive: '#ffffff', emissiveMap: screenTex, emissiveIntensity: 0.35 }), { outline: false, castShadow: false });
+  screen.position.set(0, 2.2, 0.14); g.add(screen);
+  for (const s of [-1, 1]) { const leg = mesh(RB(0.24, 1.4, 0.24, 0.06), darkMetal()); leg.position.set(s * 2.2, 0.7, -0.05); g.add(leg); }
+  // projector on a stump
+  const stumpM = mesh(G.cyl(0.4, 0.48, 0.7, 12), toon('#ffffff', { map: woodTexture('#9a6a3f', '#5e3a1c') })); stumpM.position.set(0, 0.35, 3.6); g.add(stumpM);
+  const proj = mesh(RB(0.5, 0.34, 0.6, 0.08), darkMetal()); proj.position.set(0, 0.9, 3.6); g.add(proj);
+  const lensP = mesh(G.cyl(0.09, 0.11, 0.16, 12), glow('#fff2c9', 1.4), { outline: false }); lensP.rotation.x = Math.PI / 2; lensP.position.set(0, 0.92, 3.28); g.add(lensP);
+  const coneMat = new THREE.MeshBasicMaterial({ color: 0xfff2c9, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const lightCone = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 0.08, 3.2, 12, 1, true), coneMat);
+  lightCone.rotation.x = -(Math.PI / 2) + 0.32; lightCone.position.set(0, 1.55, 1.75); g.add(lightCone);
+  // benches
+  for (const [x, z, ry] of [[-1.2, 2.4, 0.12], [1.3, 2.6, -0.1]]) {
+    const log = mesh(G.cyl(0.26, 0.26, 1.9, 10), toon('#ffffff', { map: woodTexture('#b77a44', '#7b4b27') }));
+    log.rotation.z = Math.PI / 2; log.rotation.y = ry; log.position.set(x, 0.26, z); g.add(log);
+  }
+  // popcorn bucket
+  const bucket = mesh(G.cyl(0.14, 0.1, 0.24, 10), toon('#ffffff', { map: boardTexture({ w: 64, h: 48, bg: '#ffffff', lines: [], draw: (x) => { x.fillStyle = '#e84b4b'; for (let i = 0; i < 4; i++) x.fillRect(i * 18, 0, 9, 48); } }) })); bucket.position.set(-1.1, 0.62, 2.35); g.add(bucket);
+  for (let i = 0; i < 5; i++) { const pop = mesh(G.sphere(0.045, 6), '#fff6d9', { outline: false, castShadow: false }); pop.position.set(-1.1 + Math.sin(i * 2) * 0.07, 0.78 + (i % 2) * 0.04, 2.35 + Math.cos(i * 2) * 0.07); g.add(pop); }
+  g.userData.holo = [];
+  g.userData.screen = screen;
+  g.userData.box = { w: 5.4, d: 1.0 };
+  return g;
+}
+
+/** a small golden memory spark — touch it to hear a first-person note */
+export function memorySpark() {
+  const g = new THREE.Group();
+  const core = mesh(G.sphere(0.11, 10), '#ffd88a', { outline: false, castShadow: false, extra: { emissive: '#ffc14f', emissiveIntensity: 2.2 } });
+  core.position.y = 1.0;
+  g.add(core);
+  const ring = mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 20), '#ffd88a', { outline: false, castShadow: false, extra: { emissive: '#ffc14f', emissiveIntensity: 1.2, transparent: true, opacity: 0.8 } });
+  ring.position.y = 1.0;
+  g.add(ring);
+  const glowS = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16), new THREE.MeshBasicMaterial({ color: 0xffd88a, transparent: true, opacity: 0.14, depthWrite: false }));
+  glowS.rotation.x = -Math.PI / 2;
+  glowS.position.y = 0.03;
+  g.add(glowS);
+  g.userData.core = core; g.userData.ring = ring;
+  return g;
+}
+
 /** "42" towel sign for a bench */
 export function towel() {
   const g = new THREE.Group();
@@ -224,6 +276,8 @@ export function updateSciFi(S, t, dt, night, playerPos) {
   if (S.car) S.car.userData.core.material.emissiveIntensity = 1.6 + Math.sin(t * 8) * 0.8;
   if (S.top) { S.top.userData.top.rotation.y = t * 14; S.top.userData.top.rotation.z = Math.sin(t * 2.3) * 0.06; }
   if (S.phoneBox) S.phoneBox.userData.lamp.material.emissiveIntensity = 0.5 + Math.sin(t * 2.5) * 0.5 + night * 0.8;
+  if (S.cinema) S.cinema.userData.screen.material.emissiveIntensity = 0.3 + night * 0.9 + Math.sin(t * 24) * 0.03;
+  for (const m of S.sparks || []) { m.userData.core.position.y = 1.0 + Math.sin(t * 2 + m.position.x) * 0.08; m.userData.ring.position.y = m.userData.core.position.y; m.userData.ring.rotation.x = t * 1.2; m.userData.ring.rotation.y = t * 0.9; m.userData.core.material.emissiveIntensity = 1.8 + Math.sin(t * 3 + m.position.z) * 0.6; }
   // rocket launch cycle
   if (S.rocketPad) {
     const R = S.rocketPad.userData;

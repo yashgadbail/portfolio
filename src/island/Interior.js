@@ -219,7 +219,7 @@ export function buildInterior(scene, physics, origin, registerInteract) {
   const headboard = mesh(new RoundedBoxGeometry(2.0, 1.2, 0.12, 3, 0.05), toon('#ffffff', { map: woodTexture('#a87a4a') })); headboard.position.set(0, 0.9, -1.62); bed.add(headboard);
   add(bed, -w / 2 + 1.3, 0, 2.6, Math.PI / 2);
   addBox(-w / 2 + 1.3, 2.6, 3.4, 2.2);
-  registerInteract('sleep', 'Bed — take a nap', new THREE.Vector3(O.x - w / 2 + 3.0, 0, O.z + 2.6), 1.8, null, null, { sleep: { x: O.x - w / 2 + 1.3, z: O.z + 2.6, y: 0.55, heading: -Math.PI / 2 } });
+  registerInteract('sleep', 'Bed — take a nap', new THREE.Vector3(O.x - w / 2 + 3.0, 0, O.z + 2.6), 1.8, null, null, { sleep: { x: O.x - w / 2 + 1.3 + 0.9, z: O.z + 2.6, y: 0.92, heading: Math.PI / 2 } });
   // bedside lamp (toggle)
   const nightstand = mesh(new RoundedBoxGeometry(0.6, 0.6, 0.6, 3, 0.04), toon('#ffffff', { map: woodTexture('#a87a4a') })); add(nightstand, -w / 2 + 0.5, 0.3, 4.6);
   const lampBase = mesh(G.cyl(0.1, 0.14, 0.3, 8), C.metal); add(lampBase, -w / 2 + 0.5, 0.75, 4.6);

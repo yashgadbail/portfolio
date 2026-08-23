@@ -213,8 +213,9 @@ function loop() {
     const it = world.nearestInteract();
     if (it !== currentTarget) { currentTarget = it; if (it) audio.pop(1.4); }
     if (it) {
-      const pos = (it.posFn ? it.posFn() : it.pos).clone();
-      pos.y += it.key === 'duck' ? 1.6 : 2.4;
+      const seated = world.player.mode !== 'free';
+      const pos = seated ? world.player.pos.clone() : (it.posFn ? it.posFn() : it.pos).clone();
+      pos.y += it.key === 'duck' ? 1.6 : seated ? 3.4 : 2.4;
       const s = world.project(pos);
       promptEl.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       let label = it.label;

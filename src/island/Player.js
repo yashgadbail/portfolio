@@ -218,7 +218,7 @@ export class Player {
       P.l0 = P.l1 = -1.45; P.a0x = P.a1x = -0.5; P.a0z = 0.25; P.a1z = -0.25; P.hipY = -0.1 + (this.seatY || 0); P.headRX = 0.05; P.blend = 8;
       P.headRY = Math.sin(t * 0.8) * 0.25; P.bodyY = Math.sin(t * 2) * 0.01;
     } else if (this.mode === 'sleep') {
-      P.l0 = P.l1 = -0.3; P.a0x = -0.6; P.a1x = -0.4; P.a0z = 0.3; P.a1z = -0.4; P.groupRX = -Math.PI / 2; P.hipY = 0.42 + (this.seatY || 0); P.headRX = 0.15; P.blend = 6;
+      P.l0 = P.l1 = -0.3; P.a0x = -0.6; P.a1x = -0.4; P.a0z = 0.3; P.a1z = -0.4; P.groupRX = -Math.PI / 2; P.hipY = 0; P.headRX = 0.15; P.blend = 6;
       P.bodyY = Math.sin(t * 1.5) * 0.02;
     } else if (!this.grounded) {
       P.l0 = -0.7; P.l1 = -0.25; P.a0x = P.a1x = -2.7; P.a0z = 0.4; P.a1z = -0.4; P.blend = 12;
@@ -267,7 +267,9 @@ export class Player {
     const stretch = this.grounded ? 1 : 1 + THREE.MathUtils.clamp(this.vy / JUMP_V, -0.25, 0.25) * 0.35;
     this.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
 
-    this.group.position.set(this.pos.x, this.y, this.pos.z);
+    const lift = this.mode === 'sleep' ? (this.seatY || 0) : 0;
+    this.liftY = lerp(this.liftY || 0, lift, Math.min(1, dt * 8));
+    this.group.position.set(this.pos.x, this.y + this.liftY, this.pos.z);
     this.group.rotation.y = this.heading;
     this.blob.position.y = -this.y + 0.02;
     this.blob.scale.setScalar(THREE.MathUtils.clamp(1 - this.y * 0.18, 0.5, 1));

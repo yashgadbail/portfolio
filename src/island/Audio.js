@@ -114,6 +114,38 @@ export class Audio {
     o.start(t); o.stop(t + 0.18);
   }
 
+  /** robo-duck: two chirpy beeps + a quack-ish sweep */
+  beepQuack() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [880, 1320].forEach((f, i) => { const o = this.ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; this._env(o, t + i * 0.09, 0.005, 0.07, 0.12); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.1); });
+    const q = this.ctx.createOscillator(); q.type = 'sawtooth'; q.frequency.setValueAtTime(600, t + 0.22); q.frequency.exponentialRampToValueAtTime(300, t + 0.36);
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1100; f.Q.value = 4; q.connect(f);
+    this._env(f, t + 0.22, 0.01, 0.16, 0.35); q.start(t + 0.22); q.stop(t + 0.45);
+  }
+
+  /** rocket launch: filtered noise swell */
+  whoosh() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2.5, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1);
+    const s = this.ctx.createBufferSource(); s.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(200, t); f.frequency.exponentialRampToValueAtTime(2400, t + 1.2); f.frequency.exponentialRampToValueAtTime(300, t + 2.4);
+    s.connect(f);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.45, t + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.5);
+    f.connect(g); g.connect(this.master);
+    s.start(t);
+  }
+
+  /** teleporter: rising shimmer */
+  teleport() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) { const o = this.ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(300 + i * 90, t); o.frequency.exponentialRampToValueAtTime(1200 + i * 200, t + 0.6); this._env(o, t + i * 0.04, 0.02, 0.55, 0.12); o.start(t + i * 0.04); o.stop(t + 0.8); }
+  }
+
   switchClick() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;

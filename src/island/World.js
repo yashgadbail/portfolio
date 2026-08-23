@@ -12,6 +12,9 @@ import { Ball } from './Ball.js';
 import { toon } from './materials.js';
 import * as P from './Island.js';
 import { buildInterior, updateInterior, ROOM } from './Interior.js';
+import * as SF from './SciFi.js';
+import { Life } from './Life.js';
+import { Npc } from './Npc.js';
 
 /* ───────────── shaders */
 const SKY_VERT = /* glsl */ `
@@ -190,6 +193,15 @@ export class World {
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
+    // sprites / points / additive holograms must not write into the AO depth+normal passes
+    // (they'd be treated as solid quads and leave dark blobs) — hide them whenever an override material is active
+    const soft = [];
+    this.scene.traverse((o) => { if (o.isSprite || o.isPoints || (o.material && o.material.blending === THREE.AdditiveBlending)) soft.push(o); });
+    this.softObjects = soft;
+    this.scene.onBeforeRender = (renderer, scene) => {
+      const hide = !!scene.overrideMaterial;
+      for (const o of this.softObjects) { if (hide) { o.userData._vis = o.visible; o.visible = false; } else if (o.userData._vis !== undefined) { o.visible = o.userData._vis; o.userData._vis = undefined; } }
+    };
   }
 
   /* ───────────── layout */
@@ -258,17 +270,17 @@ export class World {
     place(P.barrel(), -6.6, -11.2, 1.2);
     for (const [x, z] of [[-8.2, -1.5], [12, -4.5], [5.2, 8.2], [-15, -2], [16.5, -7]]) { const ap = P.apple(0.9 + Math.random() * 0.3); ap.position.set(x, 0, z); this.scene.add(ap); }
     place(P.stump(1.0), -12.5, -4.5, 0.5);
-    place(P.stump(0.8), 11.5, 9.5, 1.1);
-    place(P.rock(0.9), 15.5, -1.5, 0.3);
-    place(P.rock(0.7), -16.5, 1.5, 1.2);
     place(P.bench(), 6.0, 9.5, 0.2);
     place(P.bench(), -2.8, -1.0, Math.PI + 0.25);
     this.addInteract('bench', 'Bench — sit', new THREE.Vector3(6.0, 0, 10.3), 1.5, null, null, { sit: { x: 6.0, z: 9.55, y: 0.45, heading: Math.PI } });
     // lanterns (one toggles day/night)
     this.lamp = place(P.lantern(), 1.6, 8.8, 0);
     this.lanterns.push(this.lamp);
+    // two real lights for the path lanterns near the spawn (the rest glow emissively)
+    this.lanternLights = [];
+    for (const [x, z] of [[1.6, 8.8], [-1.7, 8.8]]) { const l = new THREE.PointLight(0xffc46b, 0, 7, 1.8); l.position.set(x, 1.7, z); this.scene.add(l); this.lanternLights.push(l); }
     this.addInteract('lamp', 'Lantern — toggle day / night', new THREE.Vector3(1.6, 0, 8.8), 1.8, () => this.toggleNight());
-    for (const [x, z] of [[-1.7, 8.8], [-1.7, 1.5], [1.7, 1.5], [-4.2, -3.5], [4.2, -3.5], [-10, 0.5], [10.5, 0.3], [-14, 10.5], [14, 10.5], [-2.2, 14.6], [2.2, 14.6], [-2.2, 20.4], [2.2, 20.4], [-18, -8], [18, -8]]) {
+    for (const [x, z] of [[-1.7, 8.8], [-1.7, 1.5], [1.7, 1.5], [-4.2, -3.5], [5.2, -3.2], [-10, 0.5], [10.5, 0.3], [-14, 10.5], [14, 10.5], [-2.2, 14.6], [2.2, 14.6], [-2.2, 20.4], [2.2, 20.4], [-18, -8], [18, -8]]) {
       this.lanterns.push(place(P.lantern(), x, z, 0));
     }
     // fences
@@ -277,9 +289,9 @@ export class World {
     place(P.fence(6), -16.5, 8, Math.PI / 2);
     place(P.fence(6), 16.5, 8, Math.PI / 2);
     place(P.fence(5), -12.5, -12, 0);
-    place(P.fence(5), 12.5, -12, 0);
     // hedges + bushes
-    for (const [x, z, w, ry] of [[-15.5, -7.5, 2.4, 0], [15.5, -4, 2.2, 0.3], [-12, 11, 2.2, 0], [12, 11, 2.2, 0], [-5.5, -11.5, 2.0, 0], [5.8, -12, 2.2, 0]]) place(P.hedge(w, 1.1, 1.1), x, z, ry);
+    for (const [x, z, w, ry] of [[-12, 11, 2.2, 0], [12, 11, 2.2, 0], [-5.5, -11.5, 2.0, 0], [5.8, -12, 2.2, 0]]) place(P.hedge(w, 1.1, 1.1), x, z, ry);
+    this._scifi(place);
     for (let i = 0; i < 14; i++) {
       const x = (Math.random() - 0.5) * 38, z = (Math.random() - 0.5) * 26;
       if (ph.islandSDF(x, z) < -1.6 && !this._occupied(x, z)) { const b = P.bush(0.8 + Math.random() * 0.5); b.position.set(x, 0, z); this.scene.add(b); occupy(x, z, 0.9); }
@@ -300,6 +312,61 @@ export class World {
     this.scene.add(P.daisies(this.quality === 'high' ? 110 : 60, inside));
     this.scene.add(P.grassTufts(this.quality === 'high' ? 260 : 130, inside));
   }
+
+  /* ───────────── sci-fi garden + movie easter eggs */
+  _scifi(place) {
+    const S = { holos: [], teleporters: [], drones: [] };
+    this.sf = S;
+    const egg = (id, label, pos, radius, line, extra = {}) => this.addInteract('egg:' + id, label, pos, radius, null, extra.posFn || null, { line, ...extra });
+
+    // rocket pad (launchable)
+    S.rocketPad = place(SF.rocketPad(), -15.5, -8.5, 0);
+    egg('rocket', 'Launch pad — press to launch', new THREE.Vector3(-15.5, 0, -8.5), 3.0, 'T-minus 3… 2… 1. Science the heck out of it. 🚀', { rocket: true });
+    // teleporters (garden ↔ far bank)
+    const tpA = place(SF.teleporter('#5ff0ff'), 16.5, -9.5, 0); S.teleporters.push(tpA); S.holos.push(...tpA.userData.holo);
+    const tpB = place(SF.teleporter('#ff7bb8'), -4.2, 23.5, 0); S.teleporters.push(tpB); S.holos.push(...tpB.userData.holo);
+    this.addInteract('teleport', 'Teleporter — energize', new THREE.Vector3(16.5, 0, -9.5), 1.6, null, null, { to: new THREE.Vector3(-4.2, 0, 23.5) });
+    this.addInteract('teleport', 'Teleporter — energize', new THREE.Vector3(-4.2, 0, 23.5), 1.6, null, null, { to: new THREE.Vector3(16.5, 0, -9.5) });
+    // holo globe, dish, solar, monolith
+    S.globe = place(SF.holoGlobe(), -10.5, -1.5, 0); S.holos.push(...S.globe.userData.holo);
+    this.addInteract('globe', 'Holo-globe — where the code runs', new THREE.Vector3(-10.5, 0, -1.5), 1.8, null, null, { toastOnly: 'A hologram of the planet, ringed with the places Yash’s code has run. Mostly Pune. Also the cloud. ☁️' });
+    S.dish = place(SF.satelliteDish(), 17.5, -3, -0.4);
+    egg('contact', 'Satellite dish — listening', new THREE.Vector3(17.5, 0, -3), 2.0, 'Listening to the sky. If it is just us out here… it seems like an awful waste of space. 📡');
+    place(SF.solarPanels(3), 12.5, -12.3, 0);
+    S.monolith = place(SF.monolith(), -17.5, -2.5, 0.2);
+    egg('monolith', 'A black monolith. Touch it?', new THREE.Vector3(-17.5, 0, -2.5), 1.9, 'Smooth. Black. Humming. Somewhere a bone spins into a spaceship. 🦴🛰️');
+    // hover car + hoverboard
+    S.car = place(SF.hoverCar(), 12.2, 8.6, 0.35);
+    egg('delorean', 'Hover car — plate says OUTATIME', new THREE.Vector3(12.2, 0, 8.6), 3.2, 'Roads? Where we are going, we don’t need roads. (We do need 1.21 gigawatts though.) ⚡');
+    const hb = SF.hoverboard(); hb.position.set(5.6, 0, -3.4); hb.rotation.y = 0.3; this.scene.add(hb);
+    egg('hoverboard', 'A pink hoverboard', new THREE.Vector3(5.6, 0, -3.4), 1.4, 'Pink, floaty and useless on water. Unless you have POWER. 🛹');
+    // police box → portal into the house
+    S.phoneBox = place(SF.phoneBox(), -13.5, -10.5, 0.15);
+    egg('tardis', 'Police box — open the door', new THREE.Vector3(-13.5, 0, -10.5 + 1.6), 1.8, 'It is… bigger on the inside. (It is literally your house now.) 🔵', { enter: true });
+    // droid on patrol
+    S.droid = SF.droid(); S.droid.userData.center = { x: 7.5, z: 2.5 }; S.droid.userData.rad = new THREE.Vector2(5.0, 3.9); this.scene.add(S.droid);
+    egg('droid', 'Little droid — beep?', null, 1.6, 'Bweeep-boop. (You have a very good feeling about this.) 🤖', { posFn: () => S.droid.position });
+    // spinning top on the picnic table, towel on the bench
+    S.top = SF.spinningTop(); S.top.position.set(-6.25, 0.88, 3.2); this.scene.add(S.top);
+    egg('top', 'A spinning top… still spinning', new THREE.Vector3(-6.5, 0, 5.4), 1.6, 'Still spinning. Still… spinning. Is this real? (Yes. Probably.) 🌀');
+    const tw = SF.towel(); tw.position.set(5.6, 0, 9.55); this.scene.add(tw);
+    egg('42', 'A neatly folded towel', new THREE.Vector3(6.0, 0, 10.3), 1.5, 'A towel. Always know where your towel is. The answer, by the way, is 42. 🧣');
+    // patrol drones
+    for (const c of [{ x: 0, z: 1 }, { x: -9, z: 6 }]) { const d = SF.patrolDrone(c.x < 0 ? '#ff7bb8' : '#5ff0ff'); d.userData.center = c; this.scene.add(d); S.drones.push(d); }
+
+    // villagers
+    this.npcs = [
+      new Npc(this.scene, { url: '/models/kenney/character-male-e.glb', pos: { x: -6.4, z: 2.45 }, heading: 0, mode: 'sit', seatY: 0.6, name: 'Aarav', lines: ['Yash taught our batch RAG pipelines last week. My retriever finally retrieves! 📚', 'He keeps saying “measure first”. Annoyingly correct.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-female-c.glb', pos: { x: 4.2, z: 8.3 }, heading: -0.6, mode: 'idle', name: 'Mira', lines: ['Shh — debugging a vector DB. Yash says the bug is always in the chunking. 🎧', 'He mentored 200 of us. I am the one with the headphones.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Rohan', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]], lines: ['Beautiful day for an AR demo! 🥽', 'Have you met the duck? It beeps. Yash built it. Obviously.'] }),
+    ];
+    this.npcs.forEach((n, i) => this.addInteract('npc:' + i, `Talk to ${n.name}`, null, 1.8, null, () => n.pos, { npc: n }));
+
+    // life
+    this.life = new Life(this.scene, { quality: this.quality, pond: { x: 7.5, z: 2.5, rx: 2.6, rz: 2.2 }, chimney: new THREE.Vector3(2.4, 7.0, -8.2), cup: new THREE.Vector3(-6.2, 1.1, 3.2) });
+  }
+
+  launchRocket() { if (this.sf.rocketPad.userData.launch === 0) this.sf.rocketPad.userData.launch = 0.01; }
 
   _water() {
     const { hw, hd, r } = this.physics.island;
@@ -387,7 +454,7 @@ export class World {
     this.player = new Player(this.scene, this.physics, this.spawn);
     this.duck = new Duck(this.scene, this.physics, { x: 2.5, z: 20.5 });
     this.ball = new Ball(this.scene, this.physics, { x: -2.5, z: 9 });
-    this.addInteract('duck', 'Pet the duck', null, 1.8, () => this.duck.pet(), () => this.duck.pos);
+    this.addInteract('duck', 'Pet QUACK-E', null, 1.8, () => this.duck.pet(), () => this.duck.pos);
   }
 
   addInteract(key, label, pos, radius, action = null, posFn = null, opts = {}) {
@@ -427,7 +494,8 @@ export class World {
     this.ambient.intensity = THREE.MathUtils.lerp(0.12, 0.06, n);
     this.scene.fog.color.setHex(0xcfe4f7).lerp(new THREE.Color(0x141426), n);
     this.scene.environmentIntensity = THREE.MathUtils.lerp(0.35, 0.1, n);
-    for (const l of this.lanterns) { l.userData.light.intensity = n * 6; l.userData.lamp.material.emissiveIntensity = 0.15 + n * 1.6; }
+    for (const l of this.lanterns) l.userData.lamp.material.emissiveIntensity = 0.35 + n * 1.8;
+    for (const l of this.lanternLights) l.intensity = n * 7;
     this.house.userData.lights.forEach((l) => (l.intensity = n * 8));
     this.house.userData.lamps.forEach((l) => (l.material.emissiveIntensity = 0.15 + n * 1.6));
     this.house.userData.windows.forEach((w) => (w.material.emissiveIntensity = n * 1.2));
@@ -508,6 +576,9 @@ export class World {
     this.clock.userData.hands[1].rotation.z = -(now.getMinutes() / 60) * Math.PI * 2;
     for (const c of this.clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 110) c.position.x = -110; }
     updateInterior(this.interior.anim, t, dt, this.night);
+    SF.updateSciFi(this.sf, t, dt, this.night, this.player.pos);
+    this.life.update(dt, t, this.night);
+    for (const n of this.npcs) n.update(dt, t, this.player.pos);
 
     if (Math.abs(this.night - this.nightTarget) > 0.001) {
       this.night += (this.nightTarget - this.night) * Math.min(1, dt * 2.5);

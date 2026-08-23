@@ -32,9 +32,12 @@
     <!-- Title -->
     <section class="title" aria-label="Start">
       <div class="title__frame">
-        <p class="title__hi">Hi! I'm</p>
+        <div class="title__strip title__strip--top"></div>
+        <p class="title__hi"><span>A</span> Yash Gadbail <span>production</span></p>
         <h1 class="title__name" data-name></h1>
-        <p class="title__tag">I do computer magic with AI. Welcome to my little island — walk around, poke things, meet the duck.</p>
+        <p class="title__sub">— THE ISLAND —</p>
+        <p class="title__tag">I do computer magic with AI. A cozy open-world portfolio: walk around, enter the house, pet the robo-duck, launch a rocket, and spot the 12 hidden sci-fi movie references.</p>
+        <p class="title__cast">Starring <b>a research guy who codes</b> · <b>QUACK-E</b> the robo-duck · <b>three very patient drones</b> · and <b>you</b></p>
         <div class="title__keys">
           <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
           <span><kbd>Shift</kbd> run</span>
@@ -44,6 +47,8 @@
         <p class="title__touch">Use the joystick to walk and the buttons to jump, run and interact.</p>
         <button class="btn btn--go" data-start>Let's go</button>
         <a class="title__classic" href="/classic.html">Prefer a normal page? Classic version →</a>
+        <p class="title__credits">Rated E for Everyone · Characters by <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0) · Built with Three.js</p>
+        <div class="title__strip title__strip--bottom"></div>
       </div>
     </section>
 
@@ -59,6 +64,7 @@
           </span>
           <b data-count>0/8</b>
         </div>
+        <div class="film" title="Movie references found"><span>🎬</span><b data-eggs>0/12</b></div>
         <button class="round-btn" data-sound aria-label="Toggle sound"><span class="on">🔊</span><span class="off">🔇</span></button>
       </div>
       <div class="prompt"><kbd>E</kbd><span>Interact</span></div>
@@ -101,7 +107,10 @@
           <button data-go="sleep">🛏️ Bed · Nap</button>
           <button data-go="duck">🦆 The duck</button>
         </div>
-        <p class="help__foot"><a href="/classic.html">Classic version →</a> · <a href="/neon.html">Neon city (experimental) →</a></p>
+        <h3>🎬 Film buff track <small data-eggs-help>0/12</small></h3>
+        <p class="help__hint">Twelve sci-fi movie references are hidden around the island and inside the house. Walk up and press <kbd>E</kbd> when you spot one.</p>
+        <ul class="eggs" data-egg-list></ul>
+        <p class="help__foot"><a href="/classic.html">Classic version →</a> · <a href="/neon.html">Neon city (experimental) →</a> · Characters: <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0)</p>
       </div>
     </section>
 

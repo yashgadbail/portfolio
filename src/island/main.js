@@ -16,6 +16,14 @@ let world, input, audio;
 let state = 'loading'; // loading | title | play | panel | help | fade
 const visited = new Set();
 const ORDER = ['about', 'projects', 'skills', 'education', 'notes', 'achievements', 'thoughts', 'contact'];
+const EGGS_TOTAL = 12;
+const eggs = new Set();
+const EGG_NAMES = { rocket: 'Launch pad 🚀', contact: 'Satellite dish 📡', monolith: 'Black monolith', delorean: 'Hover car (88 mph)', hoverboard: 'Pink hoverboard', tardis: 'Blue police box', droid: 'Beeping droid', top: 'Spinning top', 42: 'The towel', hal: 'Red eye on the rack', pills: 'Red pill / blue pill', tars: 'Walking slab robot' };
+function renderEggList() {
+  const el = $('[data-egg-list]'); if (!el) return;
+  el.innerHTML = Object.entries(EGG_NAMES).map(([k, name]) => `<li class="${eggs.has(k) ? 'is-found' : ''}">${eggs.has(k) ? '🎬 ' + name : '❔ ???'}</li>`).join('');
+  const c = $('[data-eggs-help]'); if (c) c.textContent = `${eggs.size}/${EGGS_TOTAL}`;
+}
 let sleeping = false;
 
 // ── boot
@@ -66,9 +74,9 @@ function start() {
   state = 'play';
   input.enabled = true;
   input.clearPressed();
-  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. The duck is friendly. 🦆`); }, 2600);
+  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. QUACK-E the robo-duck is friendly, and there are 12 movie references hidden around. 🎬`); }, 2600);
 }
-function openHelp() { if (state !== 'play') return; state = 'help'; $('.help').classList.add('is-on'); audio.pop(); }
+function openHelp() { if (state !== 'play') return; state = 'help'; renderEggList(); $('.help').classList.add('is-on'); audio.pop(); }
 function closeHelp() { if (state !== 'help') return; state = 'play'; $('.help').classList.remove('is-on'); input.clearPressed(); audio.close(); }
 
 function openPanel(key) {
@@ -155,13 +163,20 @@ function interact(it) {
       fade(() => world.exitHouse());
       return;
     case 'duck':
-      it.action(); audio.quack(); toast('Quack! 🦆');
+      it.action(); audio.beepQuack(); toast('QUACK-E: <b>beep. quack. beep.</b> ❤️ (affection levels: 100%)');
       return;
     case 'lamp':
       it.action(); audio.switchClick(); toast(world.nightTarget ? 'Good night 🌙' : 'Good morning ☀️');
       return;
     case 'lampIn':
       it.action(); audio.switchClick();
+      return;
+    case 'teleport':
+      audio.teleport();
+      fade(() => { world.player.reset({ x: it.to.x, z: it.to.z + 1.9 }); world.player.heading = Math.PI; world._updateCamera(1, true); toast('✨ Energized.'); }, 350);
+      return;
+    case 'globe':
+      audio.pop(1.3); toast(it.toastOnly);
       return;
     case 'sleep':
       if (world.player.mode === 'sleep') { wakeUp(); return; }
@@ -177,9 +192,24 @@ function interact(it) {
       else { world.player.sitAt(it.sit, it.sit.heading); audio.pop(0.7); toast('Ahh. Comfy. (move to get up)'); }
       return;
     default:
+      if (it.key.startsWith('egg:')) { foundEgg(it); return; }
+      if (it.key.startsWith('npc:')) { const line = it.npc.talk(); audio.pop(1.5); toast(`<b>${it.npc.name}:</b> ${line}`, 5200); return; }
       if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); }
       openPanel(it.key);
   }
+}
+
+/** movie easter eggs — collectible film-buff track */
+function foundEgg(it) {
+  const id = it.key.slice(4);
+  if (it.rocket) { world.launchRocket(); audio.whoosh(); }
+  if (it.enter) { audio.teleport(); fade(() => { world.enterHouse(); }); }
+  const fresh = !eggs.has(id);
+  eggs.add(id);
+  if (fresh) { audio.chime(); $('[data-eggs]').textContent = `${eggs.size}/${EGGS_TOTAL}`; $('.film').classList.add('is-pop'); setTimeout(() => $('.film').classList.remove('is-pop'), 600); }
+  else audio.pop(1.2);
+  toast(`${fresh ? '🎬 <b>Film reference found!</b> ' : ''}${it.line}`, fresh ? 6500 : 4500);
+  if (fresh && eggs.size === EGGS_TOTAL) setTimeout(() => toast('🏆 You found every movie reference. Certified film buff. Yash would like to be your friend.', 8000), 1500);
 }
 
 // ── loop
@@ -215,7 +245,7 @@ function loop() {
     if (it) {
       const seated = world.player.mode !== 'free';
       const pos = seated ? world.player.pos.clone() : (it.posFn ? it.posFn() : it.pos).clone();
-      pos.y += it.key === 'duck' ? 1.6 : seated ? 3.4 : 2.4;
+      pos.y += it.key === 'duck' ? 1.6 : seated ? 3.4 : it.key.startsWith('npc:') ? 2.8 : it.key === 'egg:droid' ? 1.9 : 2.4;
       const s = world.project(pos);
       promptEl.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
       let label = it.label;

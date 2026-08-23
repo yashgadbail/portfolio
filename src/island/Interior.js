@@ -177,6 +177,24 @@ export function buildInterior(scene, physics, origin, registerInteract) {
     for (let i = 0; i < 4; i++) { const led = mesh(G.box(0.05, 0.05, 0.03), i % 2 ? '#39ff88' : '#4fd1ff', { outline: false, castShadow: false, extra: { emissive: i % 2 ? '#39ff88' : '#4fd1ff', emissiveIntensity: 1.4 } }); add(led, w / 2 - 1.24, 0.45 + r * 0.38, 3.3 + i * 0.18); anim.leds.push({ m: led, speed: 1.5 + ((r * 4 + i) % 7) * 0.7 }); }
   }
   const rackLabel = mesh(G.box(0.6, 0.12, 0.02), '#ffd166', { outline: false, castShadow: false }); add(rackLabel, w / 2 - 1.22, 2.55, 3.6);
+  // HAL-style eye on the rack (movie egg)
+  const halRim = mesh(G.cyl(0.16, 0.16, 0.04, 20), '#2b2b33', { outline: false }); halRim.rotation.z = Math.PI / 2; add(halRim, w / 2 - 1.22, 1.25, 2.75);
+  const halEye = mesh(G.cyl(0.11, 0.11, 0.05, 20), '#ff2a2a', { outline: false, castShadow: false, extra: { emissive: '#ff2a2a', emissiveIntensity: 2.2 } }); halEye.rotation.z = Math.PI / 2; add(halEye, w / 2 - 1.24, 1.25, 2.75);
+  const halDot = mesh(G.cyl(0.04, 0.04, 0.06, 12), '#ffd166', { outline: false, castShadow: false, extra: { emissive: '#ffd166', emissiveIntensity: 2.5 } }); halDot.rotation.z = Math.PI / 2; add(halDot, w / 2 - 1.25, 1.25, 2.75);
+  anim.leds.push({ m: halEye, speed: 0.7 });
+  registerInteract('egg:hal', 'A calm red eye on the rack…', new THREE.Vector3(O.x + w / 2 - 2.2, 0, O.z + 2.75), 1.6, null, null, { line: '“I’m sorry, Yash. I’m afraid I can’t deploy that on a Friday.” 🔴' });
+  // red pill / blue pill on the desk
+  const pillR = mesh(new RoundedBoxGeometry(0.16, 0.07, 0.07, 2, 0.035), '#e84b4b', { outline: false }); add(pillR, w / 2 - 0.55, 1.1, -3.2, 0.4);
+  const pillB = mesh(new RoundedBoxGeometry(0.16, 0.07, 0.07, 2, 0.035), '#4f7cff', { outline: false }); add(pillB, w / 2 - 0.75, 1.1, -3.1, -0.5);
+  registerInteract('egg:pills', 'Two pills on the desk', new THREE.Vector3(O.x + w / 2 - 2.2, 0, O.z - 3.2), 1.5, null, null, { line: 'Red or blue? Yash picked chai. The simulation continues. 💊' });
+  // TARS-style slab robot by the rack
+  const tars = new THREE.Group();
+  const slab = mesh(new RoundedBoxGeometry(0.34, 1.5, 0.16, 3, 0.03), toon('#9aa3ad', { roughness: 0.35, metalness: 0.5 })); slab.position.y = 0.75; tars.add(slab);
+  const slab2 = mesh(new RoundedBoxGeometry(0.34, 1.5, 0.16, 3, 0.03), toon('#9aa3ad', { roughness: 0.35, metalness: 0.5 })); slab2.position.set(0.36, 0.75, 0.04); slab2.rotation.y = 0.08; tars.add(slab2);
+  const tScreen = mesh(G.box(0.24, 0.22, 0.02), toon('#ffffff', { map: boardTexture({ w: 128, h: 112, bg: '#0e1a2b', color: '#9fe8ff', font: '700 16px "JetBrains Mono", monospace', pad: 10, lines: ['HUMOR  75%', 'HONESTY 90%', 'CHAI   100%'] }), emissive: '#9fe8ff', emissiveIntensity: 0.5 }), { outline: false, castShadow: false }); tScreen.position.set(0, 1.1, 0.09); tars.add(tScreen);
+  add(tars, w / 2 - 2.2, 0, 4.9, -0.6);
+  physics.addCircle(O.x + w / 2 - 2.2, O.z + 4.9, 0.35);
+  registerInteract('egg:tars', 'A walking slab with a screen', new THREE.Vector3(O.x + w / 2 - 2.2, 0, O.z + 4.9), 1.6, null, null, { line: 'HUMOR setting: 75%. HONESTY: 90%. It would like you to know it is not a monolith. 🤖' });
 
   // ── bookshelf (left wall) → education
   const shelf = new THREE.Group();

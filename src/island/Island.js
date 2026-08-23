@@ -276,11 +276,8 @@ export function lantern() {
   const cage = mesh(RB(0.5, 0.06, 0.5, 0.02), C.woodDark, { outline: false });
   cage.position.y = 1.44;
   g.add(cage);
-  const light = new THREE.PointLight(0xffc46b, 0, 6, 1.8);
-  light.position.y = 1.6;
-  g.add(light);
   g.userData.lamp = lamp;
-  g.userData.light = light;
+  g.userData.light = null; // (real light added by the world for a few key lanterns only — keeps shader light count low)
   g.userData.collider = { r: 0.25 };
   return g;
 }
@@ -479,8 +476,8 @@ export function house() {
     const sw = mesh(RB(0.16, 1.1, 1.3, 0.08), C.window, { outline: false, extra: { emissive: '#ffe1a8', emissiveIntensity: 0 } }); sw.position.set(sx * (W / 2 + 0.06), 2.0, -0.5); g.add(sw); g.userData.windows.push(sw);
     const pl = mesh(RB(0.34, 0.4, 0.34, 0.08), '#ffe9a8', { extra: { emissive: '#ffc866', emissiveIntensity: 0.15 } }); pl.position.set(sx * 1.35, 2.5, D / 2 + 0.25); g.add(pl);
     const plb = mesh(RB(0.4, 0.1, 0.4, 0.04), C.woodDark, { outline: false }); plb.position.set(sx * 1.35, 2.75, D / 2 + 0.25); g.add(plb);
-    const light = new THREE.PointLight(0xffc46b, 0, 7, 1.8); light.position.set(sx * 1.35, 2.5, D / 2 + 0.8); g.add(light);
-    g.userData.lights.push(light); g.userData.lamps.push(pl);
+    g.userData.lamps.push(pl);
+    if (sx === 1) { const light = new THREE.PointLight(0xffc46b, 0, 9, 1.8); light.position.set(0, 2.6, D / 2 + 1.0); g.add(light); g.userData.lights.push(light); }
   }
   g.userData.box = { w: W + 0.5, d: D + 0.5 };
   return g;

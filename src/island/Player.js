@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mesh, toon, C, G } from './materials.js';
+
+/** Kenney "Mini Characters" (CC0) — rigged chibi with 32 clips */
+export const CHARACTER_URL = '/models/kenney/character-male-a.glb';
+export const MODEL_HEIGHT = 2.0; // world units
+let _loader;
+export function loadCharacter(url) {
+  _loader = _loader || new GLTFLoader();
+  return new Promise((res, rej) => _loader.load(url, res, undefined, rej));
+}
 
 const WALK = 4.0, RUN = 7.4, JUMP_V = 7.5, GRAV = 22;
 const lerp = THREE.MathUtils.lerp;
@@ -27,6 +37,39 @@ export class Player {
     scene.add(this.group);
     this.j = {}; // joints
     this._build();
+    this.rig = null;      // { root, mixer, actions }
+    this.anim = '';
+    this.liftY = 0;
+    loadCharacter(CHARACTER_URL).then((g) => this._useRig(g)).catch((e) => console.warn('character model failed, using procedural fallback', e));
+  }
+
+  /** swap the procedural body for the rigged model */
+  _useRig(gltf) {
+    const root = gltf.scene;
+    const box = new THREE.Box3().setFromObject(root);
+    const h = Math.max(0.01, box.max.y - box.min.y);
+    root.scale.setScalar(MODEL_HEIGHT / h);
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material) { o.material.roughness = 0.85; o.material.metalness = 0; } } });
+    const mixer = new THREE.AnimationMixer(root);
+    const actions = {};
+    for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+    // one-shots
+    for (const n of ['jump', 'die', 'emote-yes', 'emote-no', 'pick-up', 'interact-right']) if (actions[n]) { actions[n].setLoop(THREE.LoopOnce, 1); actions[n].clampWhenFinished = true; }
+    this.rig = { root, mixer, actions, scale: MODEL_HEIGHT / h };
+    this.body.visible = false;
+    this.group.add(root);
+    this.anim = '';
+    this._play('idle');
+  }
+
+  _play(name, { fade = 0.18, timeScale = 1, restart = false } = {}) {
+    const R = this.rig; if (!R) return;
+    const next = R.actions[name]; if (!next) return;
+    if (this.anim === name && !restart) { next.timeScale = timeScale; return; }
+    const prev = R.actions[this.anim];
+    next.reset().setEffectiveTimeScale(timeScale).setEffectiveWeight(1).fadeIn(fade).play();
+    if (prev && prev !== next) prev.fadeOut(fade);
+    this.anim = name;
   }
 
   _build() {
@@ -218,7 +261,7 @@ export class Player {
       P.l0 = P.l1 = -1.45; P.a0x = P.a1x = -0.5; P.a0z = 0.25; P.a1z = -0.25; P.hipY = -0.1 + (this.seatY || 0); P.headRX = 0.05; P.blend = 8;
       P.headRY = Math.sin(t * 0.8) * 0.25; P.bodyY = Math.sin(t * 2) * 0.01;
     } else if (this.mode === 'sleep') {
-      P.l0 = P.l1 = -0.3; P.a0x = -0.6; P.a1x = -0.4; P.a0z = 0.3; P.a1z = -0.4; P.groupRX = -Math.PI / 2; P.hipY = 0; P.headRX = 0.15; P.blend = 6;
+      P.l0 = P.l1 = -0.3; P.a0x = -0.6; P.a1x = -0.4; P.a0z = 0.3; P.a1z = -0.4; P.groupRX = this.rig ? 0 : -Math.PI / 2; P.hipY = 0; P.headRX = 0.15; P.blend = 6;
       P.bodyY = Math.sin(t * 1.5) * 0.02;
     } else if (!this.grounded) {
       P.l0 = -0.7; P.l1 = -0.25; P.a0x = P.a1x = -2.7; P.a0z = 0.4; P.a1z = -0.4; P.blend = 12;
@@ -248,6 +291,21 @@ export class Player {
       P.a1x = -2.6; P.a1z = -0.5 + Math.sin(t * 14) * 0.35; P.headRZ = -0.08; P.blend = 14;
     }
 
+    // ── rigged model: pick a clip from the same state
+    if (this.rig) {
+      const R = this.rig;
+      if (this.mode === 'sleep') { this._play('die', { fade: 0.3 }); }
+      else if (this.mode === 'sit') { this._play('sit', { fade: 0.25 }); }
+      else if (!this.grounded) { this._play(this.vy > 0 ? 'jump' : 'fall', { fade: 0.1 }); }
+      else if (speed > 0.3) { const run = speed > (WALK + RUN) / 2; this._play(run ? 'sprint' : 'walk', { fade: 0.15, timeScale: run ? speed / RUN * 1.1 : speed / WALK * 1.0 }); }
+      else if (this.waveT > 0) { this._play('emote-yes', { fade: 0.15 }); }
+      else this._play('idle', { fade: 0.25 });
+      R.mixer.update(dt);
+      // squash/stretch + lift are applied to the root instead of the procedural body
+      const st = this.grounded ? 1 : 1 + THREE.MathUtils.clamp(this.vy / JUMP_V, -0.25, 0.25) * 0.25;
+      R.root.scale.set(R.scale / Math.sqrt(st), R.scale * st, R.scale / Math.sqrt(st));
+    }
+
     const kb = 1 - Math.pow(0.001, dt * (P.blend / 10));
     this.legs[0].rotation.x = lerp(this.legs[0].rotation.x, P.l0, kb);
     this.legs[1].rotation.x = lerp(this.legs[1].rotation.x, P.l1, kb);
@@ -267,7 +325,7 @@ export class Player {
     const stretch = this.grounded ? 1 : 1 + THREE.MathUtils.clamp(this.vy / JUMP_V, -0.25, 0.25) * 0.35;
     this.body.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
 
-    const lift = this.mode === 'sleep' ? (this.seatY || 0) : 0;
+    const lift = this.mode === 'sleep' ? (this.seatY || 0) : (this.mode === 'sit' && this.rig ? (this.seatY || 0) : 0);
     this.liftY = lerp(this.liftY || 0, lift, Math.min(1, dt * 8));
     this.group.position.set(this.pos.x, this.y + this.liftY, this.pos.z);
     this.group.rotation.y = this.heading;

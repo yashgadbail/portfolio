@@ -10,10 +10,17 @@ up at night, and objects that open the chapters of the portfolio.
 | `/classic.html`  | Classic scroll page with a GPU particle field (fallback / quick read).                     |
 | `/neon.html`     | Experimental neon-city driving version.                                                     |
 
+## Credits & licenses
+
+- Characters (player + villagers): **Kenney — Mini Characters** (CC0), https://kenney.nl — files in `public/models/kenney/`.
+- Everything else is procedural (Three.js primitives + canvas-generated textures) and synthesized audio.
+
 ## What's on the island
 
 - **House** → go inside: a home-office with dual monitors (PC → Projects), whiteboard (→ Skills & Experience), bookshelf (→ Education & certifications), fridge notes (→ Community), portrait (→ About), bed (nap → night), sofa, lamps, server rack, VR headset, robot buddy, drone.
-- **Outside**: trophy stump (→ Achievements), campfire (→ Thoughts), mailbox (→ Contact), picnic table & benches (sit), pond, well, clock tower (real time), lantern (→ day/night), bridge over the river, duck, ball.
+- **Outside**: trophy stump (→ Achievements), campfire (→ Thoughts), mailbox (→ Contact), picnic table & benches (sit), pond with fish, well, clock tower (real time), lantern (→ day/night), bridge over the river, QUACK-E the robo-duck, beach ball, three villagers to talk to, butterflies, birds, fireflies at night, chimney smoke.
+- **Sci-fi garden**: launchable rocket pad, two teleporters, holo-globe, satellite dish, solar panels, patrol drones, a rolling droid, a hover car, a black monolith, a blue police box (portal into the house)…
+- **Film-buff track**: 12 hidden sci-fi movie references (🎬 counter in the HUD, list in the help menu).
 
 ## Edit your content
 

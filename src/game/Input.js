@@ -79,6 +79,7 @@ export class Input {
     bind('[data-btn="brake"]', () => (this._tBrake = true), () => (this._tBrake = false));
     bind('[data-btn="action"]', () => this._pressed.add('KeyE'));
     bind('[data-btn="map"]', () => this._pressed.add('KeyM'));
+    bind('[data-btn="jump"]', () => this._pressed.add('Space'));
   }
 
   update() {

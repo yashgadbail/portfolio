@@ -144,6 +144,25 @@ export const experience = [
   },
 ];
 
+/** Education & certifications */
+export const education = [
+  { period: '2024 — 2026', title: 'M.Sc. Scientific Computing', where: 'Savitribai Phule Pune University', detail: 'Research, generative AI, high-performance computing.' },
+  { period: '2021 — 2024', title: 'B.Sc. Computer Science — 9.9 CGPA', where: 'Savitribai Phule Pune University', detail: 'Head of Graphic Design at the Science Association; designed its official logo. Prize-winning science exhibition (4 projects).' },
+];
+export const certifications = [
+  { year: '2022', title: 'Bhuvan Overview', by: 'National Remote Sensing Centre, ISRO' },
+  { year: '2022', title: 'AI Appreciate Badge — AI For All', by: 'CBSE × Intel' },
+  { year: '2024', title: 'GATE Qualified — CS & IT and AI & DS', by: 'IIT / GATE' },
+];
+
+/** Fridge notes — community, volunteering, little human things */
+export const notes = [
+  { title: 'Tap To Smile — Lead', body: 'Since Apr 2022. Education is a fundamental right; we help kids get a fair shot at it (Pune Leads).' },
+  { title: 'Swag Of India — Volunteer', body: 'Since Aug 2023. Environment work, from launch events to school drives (Podar International School).' },
+  { title: 'Science Association', body: 'Head of Graphic Design during B.Sc. — made the official logo and a lot of posters.' },
+  { title: 'Fuel', body: 'Chai. Lots of chai. And whatever rabbit hole research pulls me into at 2 am.' },
+];
+
 /** Projects — your best work. */
 export const projects = [
   {
@@ -213,5 +232,8 @@ export const sections = {
   thoughts: { eyebrow: '02 — Thoughts', heading: 'How I think' },
   achievements: { eyebrow: '03 — Achievements', heading: 'Milestones' },
   projects: { eyebrow: '04 — Work', heading: 'Selected projects' },
-  contact: { eyebrow: '05 — Contact', heading: "Let's build something magical" },
+  skills: { eyebrow: '05 — Skills', heading: 'Skills & experience' },
+  education: { eyebrow: '06 — Education', heading: 'Degrees & certifications' },
+  notes: { eyebrow: '07 — Notes', heading: 'Community & small things' },
+  contact: { eyebrow: '08 — Contact', heading: "Let's build something magical" },
 };

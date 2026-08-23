@@ -9,6 +9,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         classic: resolve(import.meta.dirname, 'classic.html'),
+        neon: resolve(import.meta.dirname, 'neon.html'),
       },
     },
   },

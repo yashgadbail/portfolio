@@ -1,25 +1,24 @@
-# Yash Gadbail — Neon District
+# Yash Gadbail — Yash's Island
 
-A **drivable cyberpunk portfolio** built with Three.js. Pilot a hovercar through a
-procedurally generated neon city at night; the five glowing **districts** are the
-chapters of the portfolio (About · Thoughts · Achievements · Work · Contact).
+A **cozy, playable 3D portfolio** built with Three.js: a little island diorama you walk around
+(WASD / joystick), with a house you can enter, a pet duck, a kickable ball, lanterns that light
+up at night, and objects that open the chapters of the portfolio.
 
-Live: https://yashgb.com (deploy `dist/`)
+| Route            | What it is                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `/`              | **Yash's Island** — the game. Walk with WASD/arrows, Shift run, Space jump, E interact, scroll to zoom, Esc help + quick travel. Touch joystick + buttons on phones. |
+| `/classic.html`  | Classic scroll page with a GPU particle field (fallback / quick read).                     |
+| `/neon.html`     | Experimental neon-city driving version.                                                     |
 
-## Two experiences
+## What's on the island
 
-| Route            | What it is                                                                 |
-| ---------------- | -------------------------------------------------------------------------- |
-| `/`              | **Neon District** — the game. WASD/arrows drive, Shift boost, Space drift, E enter district, M map, Esc menu. Touch joystick + buttons on mobile. |
-| `/classic.html`  | **Classic** — a scroll page with a GPU particle field that morphs between formations per section. Linked from the title screen / menu as a fallback. |
+- **House** → go inside: a home-office with dual monitors (PC → Projects), whiteboard (→ Skills & Experience), bookshelf (→ Education & certifications), fridge notes (→ Community), portrait (→ About), bed (nap → night), sofa, lamps, server rack, VR headset, robot buddy, drone.
+- **Outside**: trophy stump (→ Achievements), campfire (→ Thoughts), mailbox (→ Contact), picnic table & benches (sit), pond, well, clock tower (real time), lantern (→ day/night), bridge over the river, duck, ball.
 
 ## Edit your content
 
-Everything personal lives in **`src/content.js`** (name, tagline, intro, roles,
-socials, thoughts, achievements, experience, projects, skills). Both the game
-panels and the classic page read from it.
-
-Want a résumé link? Drop `resume.pdf` in `public/` and set `profile.resumeUrl = '/resume.pdf'`.
+Everything personal lives in **`src/content.js`** — name, tagline, intro, roles, socials,
+thoughts, achievements, experience, education, certifications, notes, projects, skills.
 
 ## Run
 
@@ -27,21 +26,14 @@ Want a résumé link? Drop `resume.pdf` in `public/` and set `profile.resumeUrl 
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # → dist/
-npm run preview
 ```
 
-## How the game is built (`src/game/`)
+## Code map (`src/island/`)
 
-- `City.js` — grid city generator: instanced buildings (procedural lit windows + neon edges in GLSL), canvas-rendered neon/holo billboards, street posts, flying traffic, district pads (ring, beam, holo sign, pylons), and an AABB collision grid.
-- `shaders.js` — building / ground (roads, neon kerbs, puddles) / hologram / beam / rain / sky shaders and the final "Cyber" post pass (chromatic aberration, vignette, scanlines, grade).
-- `Vehicle.js` — arcade hover-car physics (accel, drag, grip/drift, boost meter, AABB collision response) + the primitive-built car with headlights, thrusters, under-glow.
-- `CameraRig.js` — chase camera with speed-FOV, shake, and building avoidance.
-- `Input.js` — keyboard + touch joystick/buttons.
-- `HUD.js` / `panels.js` — minimap, objectives, prompts, toasts, and the district content overlays.
-- `World.js` — renderer, fog, lights, sky, bloom + post, main update.
+- `World.js` — renderer (PBR + environment light + GTAO + soft shadows + vignette), layout of the island, river/water shaders, tabletop wooden frame, camera, day/night, enter/exit house.
+- `Island.js` — all procedural props (house, trees, lanterns, fences, pond, bridge, picnic table, well, clock tower…), generated canvas textures (grass, wood, stone, roof tiles, sand).
+- `Interior.js` — the home office.
+- `Player.js` — chibi character with pose blending (idle/walk/run/jump/sit/sleep/wave).
+- `Duck.js`, `Ball.js`, `Physics.js` (circle/AABB + walkable-area SDF), `Audio.js` (synthesized sounds), `main.js` (UI/state).
 
-The classic page lives in `src/main.js`, `src/scene/`, `src/shaders/`, `src/ui/`.
-
-## Deploy
-
-Static output — push `dist/` to Vercel, Netlify, GitHub Pages, Cloudflare Pages, etc.
+Deploy: static `dist/` → Vercel / Netlify / GitHub Pages.

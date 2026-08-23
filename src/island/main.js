@@ -1,0 +1,234 @@
+import { World } from './World.js';
+import { Input } from '../game/Input.js';
+import { Audio } from './Audio.js';
+import { PANELS } from '../game/panels.js';
+import { profile } from '../content.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const isTouch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+const lowPower = isTouch || navigator.hardwareConcurrency <= 4;
+document.body.classList.toggle('is-touch', isTouch);
+$$('[data-name]').forEach((el) => (el.textContent = profile.name));
+$$('[data-first]').forEach((el) => (el.textContent = profile.firstName));
+
+let world, input, audio;
+let state = 'loading'; // loading | title | play | panel | help | fade
+const visited = new Set();
+const ORDER = ['about', 'projects', 'skills', 'education', 'notes', 'achievements', 'thoughts', 'contact'];
+let sleeping = false;
+
+// ── boot
+const loader = $('.loader');
+requestAnimationFrame(() => {
+  try {
+    world = new World($('#game'), { quality: lowPower ? 'low' : 'high' });
+    if (import.meta.env.DEV) { window.__world = world; window.__dbg = () => ({ state, throttle: input?.throttle, steer: input?.steer, enabled: input?.enabled, keys: [...(input?.keys || [])] }); }
+  } catch (e) {
+    console.error(e);
+    loader.innerHTML = `<div class="loader__card"><h2>Oops</h2><p>Your browser couldn't start the 3D island.</p><a class="btn" href="/classic.html">Open the classic version →</a></div>`;
+    return;
+  }
+  input = new Input();
+  audio = new Audio();
+  world.player.onStep = () => audio.step(world.player.running);
+  world.player.onLand = () => audio.step(true);
+  world.ball.onKick = (s) => audio.kick(s);
+  world.ball.onBounce = () => audio.pop(0.6);
+  let n = 0;
+  const warm = () => { world.update({ moveX: 0, moveY: 0, run: false, jump: false }, true); if (++n < 3) requestAnimationFrame(warm); else ready(); };
+  requestAnimationFrame(warm);
+});
+
+function ready() {
+  loader.classList.add('is-done');
+  $('.title').classList.add('is-on');
+  state = 'title';
+  loop();
+}
+
+// ── UI wiring
+$('[data-start]').addEventListener('click', start);
+$('[data-help]').addEventListener('click', () => (state === 'help' ? closeHelp() : openHelp()));
+$('[data-help-close]').addEventListener('click', closeHelp);
+$('[data-sound]').addEventListener('click', () => { audio.init(); audio.setMuted(!audio.muted); $('[data-sound]').classList.toggle('is-muted', audio.muted); });
+$('.popup__close').addEventListener('click', closePanel);
+$('.popup').addEventListener('click', (e) => { if (e.target === $('.popup')) closePanel(); });
+$$('[data-go]').forEach((b) => b.addEventListener('click', () => goTo(b.dataset.go)));
+window.addEventListener('wheel', (e) => { if (world && state === 'play') world.zoom = Math.min(2.4, Math.max(0.8, world.zoom + e.deltaY * 0.0009)); }, { passive: true });
+
+function start() {
+  if (state !== 'title') return;
+  audio.init(); audio.resume(); audio.pop(1.2);
+  $('.title').classList.remove('is-on');
+  $('.hud').classList.add('is-on');
+  world.startIntro();
+  state = 'play';
+  input.enabled = true;
+  input.clearPressed();
+  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. The duck is friendly. 🦆`); }, 2600);
+}
+function openHelp() { if (state !== 'play') return; state = 'help'; $('.help').classList.add('is-on'); audio.pop(); }
+function closeHelp() { if (state !== 'help') return; state = 'play'; $('.help').classList.remove('is-on'); input.clearPressed(); audio.close(); }
+
+function openPanel(key) {
+  if (!PANELS[key]) return;
+  $('.popup__body').innerHTML = PANELS[key]();
+  $('.popup').dataset.key = key;
+  $('.popup').classList.add('is-on');
+  $('.popup__body').scrollTop = 0;
+  state = 'panel';
+  input.enabled = false;
+  audio.pop(1.1);
+  if (ORDER.includes(key) && !visited.has(key)) {
+    visited.add(key);
+    $$(`[data-dot="${key}"]`).forEach((d) => d.classList.add('is-done'));
+    $('[data-count]').textContent = `${visited.size}/${ORDER.length}`;
+    if (visited.size === ORDER.length) setTimeout(() => { audio.chime(); toast(`✨ You found everything! Thanks for visiting — <a href="mailto:${profile.email}">say hi</a>.`, 7000); }, 500);
+  }
+}
+function closePanel() {
+  if (state !== 'panel') return;
+  $('.popup').classList.remove('is-on');
+  state = 'play';
+  input.enabled = true;
+  input.clearPressed();
+  audio.close();
+}
+
+/** screen fade for transitions */
+function fade(fn, ms = 420) {
+  const el = $('.fade');
+  const prev = state;
+  state = 'fade';
+  input.enabled = false;
+  el.classList.add('is-on');
+  setTimeout(() => {
+    fn();
+    setTimeout(() => { el.classList.remove('is-on'); state = prev === 'fade' ? 'play' : 'play'; input.enabled = true; input.clearPressed(); }, 120);
+  }, ms);
+}
+
+/** quick travel (help menu) */
+function goTo(key) {
+  const it = world.interactables.find((i) => i.key === key);
+  if (!it) return;
+  const pos = it.posFn ? it.posFn() : it.pos;
+  const indoor = Math.abs(pos.z - world.interiorOrigin.z) < 20;
+  if (state === 'help') closeHelp();
+  fade(() => {
+    if (indoor && !world.inside) world.enterHouse();
+    if (!indoor && world.inside) world.exitHouse();
+    world.player.reset({ x: pos.x, z: pos.z + 1.8 });
+    world.player.heading = Math.PI;
+    world._updateCamera(1, true);
+  });
+  audio.pop(0.9);
+}
+
+let toastTimer;
+function toast(html, ms = 4200) {
+  const el = $('.toast');
+  el.innerHTML = html;
+  el.classList.add('is-on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-on'), ms);
+}
+
+function wakeUp() {
+  if (!sleeping) return;
+  sleeping = false;
+  world.player.standUp();
+  world.nightTarget = 0;
+  $('.zzz').classList.remove('is-on');
+  toast('Good morning! ☀️');
+}
+
+function interact(it) {
+  switch (it.key) {
+    case 'enter':
+      audio.pop(0.8);
+      fade(() => { world.enterHouse(); toast('Welcome in — this is where the computer magic happens. 🏠'); });
+      return;
+    case 'exit':
+      audio.pop(0.8);
+      fade(() => world.exitHouse());
+      return;
+    case 'duck':
+      it.action(); audio.quack(); toast('Quack! 🦆');
+      return;
+    case 'lamp':
+      it.action(); audio.switchClick(); toast(world.nightTarget ? 'Good night 🌙' : 'Good morning ☀️');
+      return;
+    case 'lampIn':
+      it.action(); audio.switchClick();
+      return;
+    case 'sleep':
+      if (world.player.mode === 'sleep') { wakeUp(); return; }
+      world.player.sitAt(it.sleep, it.sleep.heading, true);
+      world.nightTarget = 1;
+      sleeping = true;
+      $('.zzz').classList.add('is-on');
+      audio.pop(0.5);
+      toast('Zzz… (move to wake up)');
+      return;
+    case 'sofa':
+      if (world.player.mode === 'sit') world.player.standUp();
+      else { world.player.sitAt(it.sit, it.sit.heading); audio.pop(0.7); toast('Ahh. Comfy. (move to get up)'); }
+      return;
+    default:
+      if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); }
+      openPanel(it.key);
+  }
+}
+
+// ── loop
+const promptEl = $('.prompt');
+const promptLabel = $('.prompt span');
+let currentTarget = null;
+
+function loop() {
+  requestAnimationFrame(loop);
+  input.update();
+
+  if (state === 'title' && (input.pressed('Enter') || input.pressed('Space'))) { start(); return; }
+  if (input.pressed('Escape')) {
+    if (state === 'panel') closePanel();
+    else if (state === 'help') closeHelp();
+    else if (state === 'play') openHelp();
+  }
+  if (state === 'play' && input.pressed('KeyH')) openHelp();
+
+  const jumpPressed = input.pressed('Space');
+  const controls = state === 'play'
+    ? { moveX: input.steer, moveY: input.throttle, run: input.boost, jump: jumpPressed }
+    : { moveX: 0, moveY: 0, run: false, jump: false };
+  if (state === 'play' && jumpPressed && world.player.grounded && world.player.mode === 'free') audio.jump();
+  if (sleeping && (Math.abs(input.steer) > 0.1 || Math.abs(input.throttle) > 0.1 || jumpPressed || world.player.mode !== 'sleep')) wakeUp();
+
+  world.update(controls, state !== 'play');
+
+  // interaction prompt
+  if (state === 'play') {
+    const it = world.nearestInteract();
+    if (it !== currentTarget) { currentTarget = it; if (it) audio.pop(1.4); }
+    if (it) {
+      const pos = (it.posFn ? it.posFn() : it.pos).clone();
+      pos.y += it.key === 'duck' ? 1.6 : 2.4;
+      const s = world.project(pos);
+      promptEl.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
+      let label = it.label;
+      if (it.key === 'sleep' && world.player.mode === 'sleep') label = 'Bed — wake up';
+      if (it.key === 'sofa' && world.player.mode === 'sit') label = 'Sofa — stand up';
+      promptLabel.textContent = label;
+      promptEl.classList.add('is-on');
+      $('[data-btn="action"]')?.classList.add('is-on');
+      if (input.pressed('KeyE') || input.pressed('Enter')) interact(it);
+    } else {
+      promptEl.classList.remove('is-on');
+      $('[data-btn="action"]')?.classList.remove('is-on');
+    }
+  } else {
+    promptEl.classList.remove('is-on');
+  }
+}

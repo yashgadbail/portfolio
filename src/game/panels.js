@@ -1,4 +1,4 @@
-import { profile, thoughts, achievements, experience, projects, skills, sections } from '../content.js';
+import { profile, thoughts, achievements, experience, projects, skills, sections, education, certifications, notes } from '../content.js';
 
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -69,6 +69,56 @@ export const PANELS = {
           </div>
         </li>`).join('')}
     </ul>`,
+
+  skills: () => `
+    ${head('skills')}
+    <div class="panel__grid">
+      <div>
+        <p class="panel__lead">What I reach for most — and where I have actually used it.</p>
+        <div class="chips">${skills.map((s) => `<span class="chip">${esc(s)}</span>`).join('')}</div>
+      </div>
+      <ol class="tl">
+        ${experience.map((x) => `
+          <li>
+            <div class="tl__period">${esc(x.period)}</div>
+            <div class="tl__role">${esc(x.role)} <span class="tl__where">${esc(x.where)}</span></div>
+            <div class="tl__company">${esc(x.company)}</div>
+            <div class="tl__detail">${esc(x.detail)}</div>
+          </li>`).join('')}
+      </ol>
+    </div>`,
+
+  education: () => `
+    ${head('education')}
+    <div class="panel__grid">
+      <ol class="tl">
+        ${education.map((x) => `
+          <li>
+            <div class="tl__period">${esc(x.period)}</div>
+            <div class="tl__role">${esc(x.title)}</div>
+            <div class="tl__company">${esc(x.where)}</div>
+            <div class="tl__detail">${esc(x.detail)}</div>
+          </li>`).join('')}
+      </ol>
+      <div class="cards">
+        ${certifications.map((c) => `
+          <article class="card">
+            <div class="card__idx">${esc(c.year)}</div>
+            <h3 class="card__title">${esc(c.title)}</h3>
+            <p class="card__body">${esc(c.by)}</p>
+          </article>`).join('')}
+      </div>
+    </div>`,
+
+  notes: () => `
+    ${head('notes')}
+    <div class="cards">
+      ${notes.map((n, i) => `
+        <article class="card card--note" style="--tilt:${(i % 2 ? 1 : -1) * (1 + i * 0.4)}deg">
+          <h3 class="card__title">${esc(n.title)}</h3>
+          <p class="card__body">${esc(n.body)}</p>
+        </article>`).join('')}
+    </div>`,
 
   contact: () => `
     ${head('contact')}

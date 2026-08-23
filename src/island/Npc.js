@@ -40,7 +40,7 @@ export class Npc {
     for (const n of ['emote-yes', 'emote-no', 'pick-up', 'interact-right', 'jump']) if (actions[n]) { actions[n].setLoop(THREE.LoopOnce, 1); actions[n].clampWhenFinished = true; }
     this.rig = { root, mixer, actions };
     this.group.add(root);
-    this._play(this.mode === 'sit' ? 'sit' : this.mode === 'patrol' ? 'walk' : 'idle');
+    this._play(this.mode === 'sit' ? 'sit' : this.mode === 'patrol' ? 'walk' : 'idle', 0);
   }
 
   _play(name, fade = 0.2) {

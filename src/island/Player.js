@@ -59,7 +59,7 @@ export class Player {
     this.body.visible = false;
     this.group.add(root);
     this.anim = '';
-    this._play('idle');
+    this._play('idle', { fade: 0 });
   }
 
   _play(name, { fade = 0.18, timeScale = 1, restart = false } = {}) {

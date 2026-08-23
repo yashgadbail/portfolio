@@ -306,7 +306,6 @@ export class World {
     }
     spots.push([-11.5, -5.5], [12.5, -7.5], [-17, 4], [17, 1.5]);
     spots.forEach(([x, z], i) => { if (!this._occupied(x, z)) place(P.tree(i % 3, 0.85 + Math.random() * 0.4), x, z, Math.random() * Math.PI); });
-    place(P.tree(2, 1.0), -4.5, 24.5, 0.4);
     place(P.tree(0, 0.9), 4.6, 25, 1.2);
     // flowers + grass
     this.scene.add(P.daisies(this.quality === 'high' ? 110 : 60, inside));

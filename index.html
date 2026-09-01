@@ -29,28 +29,47 @@
       </div>
     </div>
 
-    <!-- Title -->
-    <section class="title" aria-label="Start">
-      <div class="title__frame">
-        <div class="title__strip title__strip--top"></div>
-        <p class="title__hi"><span>A</span> Yash Gadbail <span>production</span></p>
-        <h1 class="title__name" data-name></h1>
-        <p class="title__sub">— THE ISLAND —</p>
-        <p class="title__tag">I do computer magic with AI. Walk around my little world: enter the house, befriend BUD-E, launch the rocket, toss a wish into the well — and spot the 12 hidden sci-fi film references.</p>
-        <p class="title__cast">Starring <b>a research guy who codes</b> · <b>BUD-E</b>, a very good robot · <b>three patient drones</b> · and <b>you</b></p>
-        <p class="title__cast title__cast--soft">Somewhere on this island: his wish list, his favourite films, and six golden memories. This is a portfolio the way a diary is a document.</p>
-        <div class="title__keys">
-          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
-          <span><kbd>Shift</kbd> run</span>
-          <span><kbd>Space</kbd> jump</span>
-          <span><kbd>E</kbd> interact</span>
+    <!-- Pre-roll: ratings band + studio ident (skippable, once per session) -->
+    <div class="preroll" aria-hidden="true">
+      <div class="preroll__card preroll__card--band">
+        <div class="preroll__inner">
+          <p class="preroll__small">THE FOLLOWING PORTFOLIO HAS BEEN APPROVED FOR</p>
+          <p class="preroll__big">ALL AUDIENCES</p>
+          <p class="preroll__small">INCLUDING REPLICANTS, DROIDS, AND PEOPLE WHO TALK DURING MOVIES</p>
+          <p class="preroll__rated">RATED E · EVERYONE — CONTAINS SCENES OF RECKLESS COZINESS</p>
         </div>
-        <p class="title__touch">Use the joystick to walk and the buttons to jump, run and interact.</p>
-        <button class="btn btn--go" data-start>Let's go</button>
-        <a class="title__classic" href="/classic.html">Prefer a normal page? Classic version →</a>
-        <p class="title__credits">Rated E for Everyone · Characters by <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0) · Built with Three.js</p>
-        <div class="title__strip title__strip--bottom"></div>
       </div>
+      <div class="preroll__card preroll__card--ident">
+        <div class="preroll__inner">
+          <p class="preroll__studio">YASH GADBAIL <span>PICTURES</span></p>
+          <p class="preroll__motto">computer magic, since the monolith</p>
+        </div>
+      </div>
+      <p class="preroll__skip">click to skip</p>
+    </div>
+
+    <!-- Title sequence: letterboxed credits over a live flyover, ending on a minimal menu card -->
+    <section class="cine" aria-label="Start">
+      <div class="cine__bar cine__bar--top"></div>
+      <div class="cine__bar cine__bar--bot"></div>
+      <div class="cine__card" data-cine="0">
+        <p class="cine__pre">a Yash Gadbail production</p>
+        <h1 class="cine__name" data-name></h1>
+        <p class="cine__sub">— THE ISLAND —</p>
+      </div>
+      <div class="cine__card" data-cine="1"><p class="cine__credit"><span>starring</span>BUD-E, a very good robot</p></div>
+      <div class="cine__card" data-cine="2"><p class="cine__credit"><span>with</span>Tara · Aarav · three patient drones · a koi pond</p></div>
+      <div class="cine__card" data-cine="3"><p class="cine__credit"><span>and</span>you</p></div>
+      <div class="cine__card cine__card--menu" data-cine="menu">
+        <h1 class="cine__name cine__name--menu" data-name></h1>
+        <p class="cine__sub">— THE ISLAND —</p>
+        <button class="btn btn--go" data-start>Let's go</button>
+        <p class="cine__hint cine__hint--keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> interact · <kbd>Space</kbd> jump</p>
+        <p class="cine__hint cine__hint--touch">joystick to walk · buttons to jump, run &amp; interact</p>
+        <a class="cine__classic" href="/classic.html">prefer a normal page? classic version →</a>
+      </div>
+      <p class="cine__license">characters by <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0) · built with Three.js · rated E for everyone</p>
+      <p class="cine__skip">click to skip</p>
     </section>
 
     <!-- HUD -->
@@ -121,6 +140,9 @@
 
     <!-- transition fade -->
     <div class="fade"></div>
+
+    <!-- letterbox bars for interaction shots -->
+    <div class="shotbars"><i></i><i></i></div>
 
     <!-- Content popup -->
     <section class="popup" aria-hidden="true">

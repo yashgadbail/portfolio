@@ -105,6 +105,8 @@ export class World {
     this.t = 0;
     this.night = 0;
     this.nightTarget = 0;
+    this.cineT = -1;
+    this.shot = null;
     this.interactables = [];
     this.lanterns = [];
     this.zoom = 1.45;
@@ -124,6 +126,7 @@ export class World {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.Fog(0xcfe4f7, 90, 230);
     this.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400);
+    this.baseFov = 36;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.35;
@@ -244,7 +247,8 @@ export class World {
     this._water();
     this._frame();
 
-    this.spawn = new THREE.Vector3(0, 0, 23);
+    // south lawn of the cinema islet — clear of the screen so the player is visible on arrival
+    this.spawn = new THREE.Vector3(-1.6, 0, 25.6);
     occupy(0, 23, 3); occupy(0, 17.5, 3); occupy(0, 13, 2);
 
     // house (north-centre)
@@ -484,7 +488,7 @@ export class World {
     this.interiorOrigin = new THREE.Vector3(0, 0, -150);
     this.interior = buildInterior(this.scene, this.physics, this.interiorOrigin, (...a) => this.addInteract(...a));
     this.player = new Player(this.scene, this.physics, this.spawn);
-    this.duck = new Duck(this.scene, this.physics, { x: 2.5, z: 20.5 });
+    this.duck = new Duck(this.scene, this.physics, { x: 0.4, z: 26.4 });
     this.ball = new Ball(this.scene, this.physics, { x: -2.5, z: 9 });
     this.addInteract('duck', 'Say hi to BUD-E', null, 1.9, () => this.duck.pet(), () => this.duck.pos);
     // the 'grind' memory spark lives inside, near the bed
@@ -516,6 +520,57 @@ export class World {
   }
   startIntro() { this.intro = 1; }
 
+  /* title-sequence flyover: slow orbit high above the island */
+  startCinematic() { this.cineT = 0; }
+  stopCinematic() { this.cineT = -1; }
+
+  /* ── shot system: temporary framed camera moves (push-ins, dolly zooms) */
+  /** ease to a close-up of a point and hold there until endShot() */
+  shotAt(x, z, { dist = 5.6, height = 3.0, fov = 26, dur = 1.1, dolly = false, subjectY = 1.05, swing = 0.55 } = {}) {
+    const subj = new THREE.Vector3(x, subjectY, z);
+    const flat = this.camPos.clone().sub(subj); flat.y = 0;
+    if (flat.lengthSq() < 0.01) flat.set(0, 0, 1);
+    flat.normalize();
+    // swing the approach off the player's axis so the close-up shoots past their shoulder
+    const cs = Math.cos(swing), sn = Math.sin(swing);
+    const dir = new THREE.Vector3(flat.x * cs - flat.z * sn, 0, flat.x * sn + flat.z * cs);
+    if (dolly) {
+      // Vertigo shot: hard cut to a low angle, then the world stretches behind the subject
+      const from = subj.clone().add(dir.clone().multiplyScalar(7));
+      from.y = subjectY + 0.9;
+      this.camPos.copy(from);
+      this.camLook.copy(subj);
+      this.shot = { t: 0, dur, dolly: true, subj, fromFov: this.baseFov, toFov: fov, fromPos: from.clone(), fromLook: subj.clone() };
+      return;
+    }
+    const pos = subj.clone().add(dir.multiplyScalar(dist)); pos.y = height;
+    this.shot = { t: 0, dur, subj, toPos: pos, fromFov: this.camera.fov, toFov: fov, fromPos: this.camPos.clone(), fromLook: this.camLook.clone() };
+  }
+
+  endShot() { this.shot = null; }
+
+  _updateShot(dt) {
+    const s = this.shot;
+    s.t = Math.min(1, s.t + dt / s.dur);
+    const e = 1 - Math.pow(1 - s.t, 3);
+    this.camera.fov = s.fromFov + (s.toFov - s.fromFov) * e;
+    if (s.dolly) {
+      // keep framing: distance follows fov so the subject's screen size stays constant
+      const d0 = s.fromPos.distanceTo(s.subj);
+      const w = 2 * d0 * Math.tan(THREE.MathUtils.degToRad(s.fromFov) / 2);
+      const d = w / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2));
+      const dir = s.fromPos.clone().sub(s.subj).normalize();
+      this.camPos.copy(s.subj.clone().add(dir.multiplyScalar(d)));
+      this.camLook.lerpVectors(s.fromLook, s.subj, Math.min(1, s.t * 2.5));
+    } else {
+      this.camPos.lerpVectors(s.fromPos, s.toPos, e);
+      this.camLook.lerpVectors(s.fromLook, s.subj, e);
+    }
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(this.camPos);
+    this.camera.lookAt(this.camLook);
+  }
+
   /* ───────────── day / night */
   toggleNight() { this.nightTarget = this.nightTarget > 0.5 ? 0 : 1; }
   _applyNight(n) {
@@ -542,6 +597,24 @@ export class World {
 
   /* ───────────── camera: high cozy diorama view */
   _updateCamera(dt, snap = false) {
+    if (this.cineT >= 0) {
+      this.cineT += dt;
+      const a = this.cineT * 0.05; // starts due south, over the sea
+      const pos = new THREE.Vector3(Math.sin(a) * 22, 19 + Math.sin(this.cineT * 0.13) * 2, 6 + Math.cos(a) * 22);
+      const look = new THREE.Vector3(0, 1, 2);
+      const k = snap ? 1 : 1 - Math.pow(0.02, dt);
+      this.camPos.lerp(pos, k);
+      this.camLook.lerp(look, k);
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+    if (this.shot) { this._updateShot(dt); return; }
+    if (Math.abs(this.camera.fov - this.baseFov) > 0.05) {
+      // shot just ended — glide the lens back to the stock focal length
+      this.camera.fov += (this.baseFov - this.camera.fov) * Math.min(1, dt * 4);
+      this.camera.updateProjectionMatrix();
+    }
     const p = this.player.pos;
     const z = this.zoom;
     const off = new THREE.Vector3(0, 14.5 * z + 1.5, 8.5 * z + 1.2);

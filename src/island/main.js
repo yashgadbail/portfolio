@@ -48,11 +48,78 @@ requestAnimationFrame(() => {
   requestAnimationFrame(warm);
 });
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 function ready() {
   loader.classList.add('is-done');
-  $('.title').classList.add('is-on');
-  state = 'title';
+  if (!reducedMotion) world.startCinematic();
   loop();
+  let seen = false;
+  try { seen = sessionStorage.getItem('yi-preroll') === '1'; } catch {}
+  if (seen || reducedMotion) showMenu();
+  else runPreroll();
+}
+
+/** final title card: name + start button over the flyover */
+function showMenu() {
+  $('.preroll').classList.remove('is-on');
+  const cine = $('.cine');
+  cine.classList.add('is-on');
+  cine.classList.remove('is-credits');
+  $$('.cine__card').forEach((c) => c.classList.toggle('is-show', c.dataset.cine === 'menu'));
+  input.clearPressed();
+  state = 'title';
+}
+
+/** letterboxed opening credits over the flyover (click or any key skips) */
+function runCredits() {
+  state = 'cutscene';
+  $('.preroll').classList.remove('is-on');
+  const cine = $('.cine');
+  cine.classList.add('is-on', 'is-credits');
+  const cards = $$('.cine__card').filter((c) => c.dataset.cine !== 'menu');
+  const beats = [[0, 0], [1, 3400], [2, 6000], [3, 8600]];
+  const timers = [];
+  for (const [i, at] of beats) {
+    timers.push(setTimeout(() => {
+      cards.forEach((c) => c.classList.toggle('is-show', c.dataset.cine === String(i)));
+    }, at));
+  }
+  timers.push(setTimeout(done, 10600));
+  function done() {
+    if (state !== 'cutscene') return;
+    timers.forEach(clearTimeout);
+    cine.removeEventListener('click', done);
+    window.removeEventListener('keydown', done);
+    showMenu();
+  }
+  cine.addEventListener('click', done);
+  window.addEventListener('keydown', done);
+}
+
+/** ratings band → studio ident (click or any key skips) */
+function runPreroll() {
+  state = 'preroll';
+  try { sessionStorage.setItem('yi-preroll', '1'); } catch {}
+  const el = $('.preroll');
+  const band = $('.preroll__card--band');
+  const ident = $('.preroll__card--ident');
+  el.classList.add('is-on');
+  requestAnimationFrame(() => band.classList.add('is-show'));
+  const timers = [
+    setTimeout(() => { band.classList.remove('is-show'); ident.classList.add('is-show'); }, 2700),
+    setTimeout(done, 5400),
+  ];
+  function done() {
+    if (state !== 'preroll') return;
+    timers.forEach(clearTimeout);
+    el.removeEventListener('click', done);
+    window.removeEventListener('keydown', done);
+    input.clearPressed();
+    runCredits();
+  }
+  el.addEventListener('click', done);
+  window.addEventListener('keydown', done);
 }
 
 // ── UI wiring
@@ -68,9 +135,11 @@ window.addEventListener('wheel', (e) => { if (world && state === 'play') world.z
 function start() {
   if (state !== 'title') return;
   audio.init(); audio.resume(); audio.pop(1.2);
-  $('.title').classList.remove('is-on');
+  const cine = $('.cine');
+  cine.classList.add('is-off'); // letterbox bars retract, cards fade
+  setTimeout(() => cine.classList.remove('is-on', 'is-off'), 1000);
   $('.hud').classList.add('is-on');
-  world.startIntro();
+  world.stopCinematic(); // camera swoops from the flyover down to the player
   state = 'play';
   input.enabled = true;
   input.clearPressed();
@@ -99,6 +168,8 @@ function openPanel(key) {
 function closePanel() {
   if (state !== 'panel') return;
   $('.popup').classList.remove('is-on');
+  world.endShot(); // camera glides back out of the close-up
+  bars(false);
   state = 'play';
   input.enabled = true;
   input.clearPressed();
@@ -239,11 +310,40 @@ function interact(it) {
       return;
     default:
       if (it.key.startsWith('mem:')) { audio.chime(); memoryToast(it.mem); return; }
+      if (it.key === 'egg:monolith') { monolithShot(it); return; }
       if (it.key.startsWith('egg:')) { foundEgg(it); return; }
       if (it.key.startsWith('npc:')) { const line = it.npc.talk(); audio.pop(1.5); toast(`<b>${it.npc.name}:</b> ${line}`, 5200); return; }
       if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); }
-      openPanel(it.key);
+      openShot(it);
   }
+}
+
+const bars = (on) => $('.shotbars').classList.toggle('is-on', on);
+
+/** every chapter opens like a scene: bars in, camera pushes in, then the panel */
+function openShot(it) {
+  const pos = it.posFn ? it.posFn() : it.pos;
+  state = 'shot';
+  input.enabled = false;
+  bars(true);
+  world.shotAt(pos.x, pos.z, { fov: 24, dur: 0.9 });
+  setTimeout(() => { if (state === 'shot') openPanel(it.key); }, 480);
+}
+
+/** the monolith gets the Vertigo treatment: dolly out, zoom in, world stretches */
+function monolithShot(it) {
+  const pos = it.posFn ? it.posFn() : it.pos;
+  state = 'shot';
+  input.enabled = false;
+  bars(true);
+  world.shotAt(pos.x, pos.z, { dolly: true, fov: 15, dur: 2.6, subjectY: 1.5 });
+  audio.whoosh();
+  setTimeout(() => foundEgg(it), 1500);
+  setTimeout(() => {
+    world.endShot();
+    bars(false);
+    if (state === 'shot') { state = 'play'; input.enabled = true; input.clearPressed(); }
+  }, 3200);
 }
 
 /** movie easter eggs — collectible film-buff track */

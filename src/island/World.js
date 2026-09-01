@@ -396,7 +396,7 @@ export class World {
       new Npc(this.scene, { url: '/models/kenney/character-female-c.glb', pos: { x: 4.2, z: 8.3 }, heading: -0.6, mode: 'idle', name: 'Mira', lines: ['Shh — debugging a vector DB. Yash says the bug is always in the chunking. 🎧', 'He mentored 200 of us. I am the one with the headphones.'] }),
       new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Tara', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]], lines: ['Beautiful day for an AR demo! 🥽', 'Have you met BUD-E? Big eyes, bigger heart. Yash built him. Obviously.'] }),
     ];
-    this.npcs.forEach((n, i) => this.addInteract('npc:' + i, `Talk to ${n.name}`, null, 1.8, null, () => n.pos, { npc: n }));
+    this.npcs.forEach((n, i) => this.addInteract('npc:' + i, `Talk to ${n.name}`, null, 2.2, null, () => n.pos, { npc: n }));
 
     // life
     this.life = new Life(this.scene, { quality: this.quality, pond: { x: 7.5, z: 2.5, rx: 2.6, rz: 2.2 }, chimney: new THREE.Vector3(2.4, 7.0, -8.2), cup: new THREE.Vector3(-6.2, 1.1, 3.2) });
@@ -549,6 +549,9 @@ export class World {
 
   endShot() { this.shot = null; }
 
+  /** whip pan: yaw hard right, run fn (reposition the player) at the blur peak, yaw back in */
+  whipTo(fn) { this.whipS = { t: 0, fn, done: false }; }
+
   _updateShot(dt) {
     const s = this.shot;
     s.t = Math.min(1, s.t + dt / s.dur);
@@ -617,6 +620,7 @@ export class World {
     }
     const p = this.player.pos;
     const z = this.zoom;
+    if (this._snapNext) { snap = true; this._snapNext = false; }
     const off = new THREE.Vector3(0, 14.5 * z + 1.5, 8.5 * z + 1.2);
     const target = new THREE.Vector3(p.x, 0, p.z).add(off);
     const look = new THREE.Vector3(p.x, 0.8 + this.player.y * 0.3, p.z - 1.2);
@@ -634,12 +638,28 @@ export class World {
     }
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    if (this.whipS) {
+      const w = this.whipS;
+      w.t += dt;
+      const T = 0.44, half = T / 2;
+      if (!w.done && w.t >= half) {
+        this.whipS = null; // fn may re-enter _updateCamera (enterHouse/exitHouse snap)
+        w.fn();
+        w.done = true;
+        this._snapNext = true;
+        this.whipS = w;
+      }
+      const k = w.t < half ? w.t / half : Math.max(0, 1 - (w.t - half) / half);
+      this.camera.rotateOnWorldAxis(new THREE.Vector3(0, 1, 0), (w.done ? 1 : -1) * k * k * 0.85);
+      if (w.t >= T) this.whipS = null;
+    }
   }
 
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.camera.aspect = w / h;
-    this.camera.fov = w < 700 ? 46 : 36;
+    this.baseFov = w < 700 ? 46 : 36;
+    if (!this.shot) this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
     this.composer?.setSize(w, h);

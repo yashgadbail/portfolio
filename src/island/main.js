@@ -31,7 +31,7 @@ const loader = $('.loader');
 requestAnimationFrame(() => {
   try {
     world = new World($('#game'), { quality: lowPower ? 'low' : 'high' });
-    if (import.meta.env.DEV) { window.__world = world; window.__dbg = () => ({ state, throttle: input?.throttle, steer: input?.steer, enabled: input?.enabled, keys: [...(input?.keys || [])] }); }
+    if (import.meta.env.DEV) { window.__world = world; window.__dbg = () => ({ state, throttle: input?.throttle, steer: input?.steer, enabled: input?.enabled, keys: [...(input?.keys || [])] }); window.__input = () => input; }
   } catch (e) {
     console.error(e);
     loader.innerHTML = `<div class="loader__card"><h2>Oops</h2><p>Your browser couldn't start the 3D island.</p><a class="btn" href="/classic.html">Open the classic version →</a></div>`;
@@ -143,7 +143,11 @@ function start() {
   state = 'play';
   input.enabled = true;
   input.clearPressed();
-  setTimeout(() => { world.player.wave(); toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. BUD-E will tag along — and there are 12 movie references and 6 golden memories hidden around. 🎬`); }, 2600);
+  setTimeout(() => {
+    if (state !== 'play' || $('.toast').classList.contains('is-on')) return; // never stomp active dialogue
+    world.player.wave();
+    toast(`Hi, I'm ${profile.firstName}! Walk up to things and press <kbd>E</kbd>. BUD-E will tag along — and there are 12 movie references and 6 golden memories hidden around. 🎬`);
+  }, 2600);
 }
 function openHelp() { if (state !== 'play') return; state = 'help'; renderEggList(); $('.help').classList.add('is-on'); audio.pop(); }
 function closeHelp() { if (state !== 'help') return; state = 'play'; $('.help').classList.remove('is-on'); input.clearPressed(); audio.close(); }
@@ -196,14 +200,19 @@ function goTo(key) {
   const pos = it.posFn ? it.posFn() : it.pos;
   const indoor = Math.abs(pos.z - world.interiorOrigin.z) < 20;
   if (state === 'help') closeHelp();
-  fade(() => {
+  state = 'fade';
+  input.enabled = false;
+  $('#game').classList.add('is-whip');
+  setTimeout(() => $('#game').classList.remove('is-whip'), 340);
+  world.whipTo(() => {
     if (indoor && !world.inside) world.enterHouse();
     if (!indoor && world.inside) world.exitHouse();
-    world.player.reset({ x: pos.x, z: pos.z + 1.8 });
+    // land safely inside the target's interact radius
+    world.player.reset({ x: pos.x, z: pos.z + Math.max(0.9, it.radius - 0.55) });
     world.player.heading = Math.PI;
-    world._updateCamera(1, true);
   });
-  audio.pop(0.9);
+  setTimeout(() => { if (state === 'fade') { state = 'play'; input.enabled = true; input.clearPressed(); } }, 520);
+  audio.whoosh();
 }
 
 /** a handwritten note from Yash */
@@ -254,10 +263,36 @@ function wireWishForm() {
 let toastTimer;
 function toast(html, ms = 4200) {
   const el = $('.toast');
+  el.classList.remove('is-sub');
   el.innerHTML = html;
   el.classList.add('is-on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('is-on'), ms);
+  toastTimer = setTimeout(() => el.classList.remove('is-on', 'is-sub'), ms);
+}
+
+/** dialogue line styled like a film subtitle (sits above the letterbox bar) */
+function subtitle(html, ms) {
+  toast(html, ms);
+  $('.toast').classList.add('is-sub');
+}
+
+/** scene slate: black card with a screenplay slugline during a transition */
+let sceneNo = 1;
+function slateTo(fn, slug, ms = 560) {
+  const el = $('.slate');
+  sceneNo++;
+  el.querySelector('.slate__no').textContent = `SCENE ${String(sceneNo).padStart(2, '0')}`;
+  el.querySelector('.slate__slug').textContent = slug;
+  state = 'fade';
+  input.enabled = false;
+  el.classList.add('is-on');
+  setTimeout(fn, ms);
+  setTimeout(() => {
+    el.classList.remove('is-on');
+    state = 'play';
+    input.enabled = true;
+    input.clearPressed();
+  }, ms + 1050);
 }
 
 function wakeUp() {
@@ -273,14 +308,15 @@ function interact(it) {
   switch (it.key) {
     case 'enter':
       audio.pop(0.8);
-      fade(() => { world.enterHouse(); toast('Welcome in — this is where the computer magic happens. 🏠'); });
+      slateTo(() => { world.enterHouse(); toast('Welcome in — this is where the computer magic happens. 🏠'); }, 'INT. THE HOUSE — COMPUTER MAGIC');
       return;
     case 'exit':
       audio.pop(0.8);
-      fade(() => world.exitHouse());
+      slateTo(() => world.exitHouse(), 'EXT. THE ISLAND — CONTINUOUS');
       return;
     case 'duck':
-      it.action(); audio.coo(); toast('BUD-E: <b>ooo—EE?</b> ❤️ (he knows your face now. you are friends.)');
+      it.action();
+      talkShot(it, { html: 'BUD-E: <b>ooo—EE?</b> ❤️ <i>(he knows your face now. you are friends.)</i>', dur: 4600, fov: 26, subjectY: 0.8, sound: () => audio.coo() });
       return;
     case 'lamp':
       it.action(); audio.switchClick(); toast(world.nightTarget ? 'Good night 🌙' : 'Good morning ☀️');
@@ -290,7 +326,7 @@ function interact(it) {
       return;
     case 'teleport':
       audio.teleport();
-      fade(() => { world.player.reset({ x: it.to.x, z: it.to.z + 1.9 }); world.player.heading = Math.PI; world._updateCamera(1, true); toast('✨ Energized.'); }, 350);
+      slateTo(() => { world.player.reset({ x: it.to.x, z: it.to.z + 1.9 }); world.player.heading = Math.PI; world._updateCamera(1, true); toast('✨ Energized.'); }, it.to.z > 15 ? 'EXT. SCI-FI GARDEN — LATER' : 'EXT. THE ISLAND — MEANWHILE');
       return;
     case 'globe':
       audio.pop(1.3); toast(it.toastOnly);
@@ -312,22 +348,48 @@ function interact(it) {
       if (it.key.startsWith('mem:')) { audio.chime(); memoryToast(it.mem); return; }
       if (it.key === 'egg:monolith') { monolithShot(it); return; }
       if (it.key.startsWith('egg:')) { foundEgg(it); return; }
-      if (it.key.startsWith('npc:')) { const line = it.npc.talk(); audio.pop(1.5); toast(`<b>${it.npc.name}:</b> ${line}`, 5200); return; }
-      if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); }
-      openShot(it);
+      if (it.key.startsWith('npc:')) { talkShot(it, { html: `<b>${it.npc.name}:</b> ${it.npc.talk()}`, subjectY: 1.35, sound: () => audio.pop(1.5) }); return; }
+      if (it.sit && world.player.mode !== 'sit') { world.player.sitAt(it.sit, it.sit.heading); audio.pop(0.7); }
+      if (PANELS[it.key]) openShot(it);
   }
 }
 
-const bars = (on) => $('.shotbars').classList.toggle('is-on', on);
+const bars = (on) => {
+  $('.shotbars').classList.toggle('is-on', on);
+  $('.hud').classList.toggle('is-shot', on); // lifts dialogue above the bottom bar
+};
+
+let shotSeq = 0; // invalidates a released shot's pending timers
+
+function releaseShot() {
+  shotSeq++;
+  world.endShot();
+  bars(false);
+  if (state === 'shot') { state = 'play'; input.enabled = true; input.clearPressed(); }
+}
 
 /** every chapter opens like a scene: bars in, camera pushes in, then the panel */
 function openShot(it) {
+  state = 'shot';
+  input.enabled = false;
+  bars(true);
+  const seq = ++shotSeq;
+  const pos = it.posFn ? it.posFn() : it.pos;
+  world.shotAt(pos.x, pos.z, { fov: 24, dur: 0.9 });
+  setTimeout(() => { if (seq === shotSeq && state === 'shot') { if (PANELS[it.key]) openPanel(it.key); else releaseShot(); } }, 480);
+}
+
+/** dialogue as a scene: two-shot framing, line shown as a movie subtitle */
+function talkShot(it, { html, dur = 5400, fov = 30, subjectY = 1.35, sound } = {}) {
   const pos = it.posFn ? it.posFn() : it.pos;
   state = 'shot';
   input.enabled = false;
   bars(true);
-  world.shotAt(pos.x, pos.z, { fov: 24, dur: 0.9 });
-  setTimeout(() => { if (state === 'shot') openPanel(it.key); }, 480);
+  const seq = ++shotSeq;
+  world.shotAt(pos.x, pos.z, { fov, dist: 6.4, height: 3.1, dur: 0.8, subjectY, swing: 0.95 });
+  sound?.();
+  subtitle(html, dur - 250);
+  setTimeout(() => { if (seq === shotSeq) releaseShot(); }, dur);
 }
 
 /** the monolith gets the Vertigo treatment: dolly out, zoom in, world stretches */
@@ -336,14 +398,11 @@ function monolithShot(it) {
   state = 'shot';
   input.enabled = false;
   bars(true);
+  const seq = ++shotSeq;
   world.shotAt(pos.x, pos.z, { dolly: true, fov: 15, dur: 2.6, subjectY: 1.5 });
   audio.whoosh();
   setTimeout(() => foundEgg(it), 1500);
-  setTimeout(() => {
-    world.endShot();
-    bars(false);
-    if (state === 'shot') { state = 'play'; input.enabled = true; input.clearPressed(); }
-  }, 3200);
+  setTimeout(() => { if (seq === shotSeq) releaseShot(); }, 3200);
 }
 
 /** movie easter eggs — collectible film-buff track */
@@ -372,6 +431,7 @@ function loop() {
   if (input.pressed('Escape')) {
     if (state === 'panel') closePanel();
     else if (state === 'help') closeHelp();
+    else if (state === 'shot') releaseShot();
     else if (state === 'play') openHelp();
   }
   if (state === 'play' && input.pressed('KeyH')) openHelp();

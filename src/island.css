@@ -252,3 +252,19 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; border-radius: 8
 .shotbars i:first-child { top: 0; transform: translateY(-101%); }
 .shotbars i:last-child { bottom: 0; transform: translateY(101%); }
 .shotbars.is-on i { transform: none; }
+
+/* ── movie subtitles: dialogue above the letterbox bar */
+.hud.is-shot .toast { bottom: calc(7vh + 20px); }
+.toast.is-sub { background: rgba(13, 8, 5, 0.82); color: #fff; border-color: rgba(255, 246, 227, 0.28); box-shadow: none; font-family: var(--font-head); font-weight: 600; letter-spacing: 0.01em; backdrop-filter: blur(2px); }
+.toast.is-sub b { color: #ffd98a; }
+.toast.is-sub i { opacity: 0.8; }
+
+/* ── scene slate */
+.slate { position: fixed; inset: 0; z-index: 72; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; background: #0d0805; opacity: 0; visibility: hidden; transition: opacity 0.32s ease, visibility 0.32s; }
+.slate.is-on { opacity: 1; visibility: visible; }
+.slate__no { font-family: var(--font-head); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.34em; color: #d48a3c; }
+.slate__slug { margin-top: 0; font-family: var(--font-head); font-weight: 700; font-size: clamp(1.2rem, 3.4vw, 2rem); letter-spacing: 0.12em; color: #fff6e3; }
+
+/* ── whip pan blur on the canvas */
+#game { transition: filter 0.16s ease; }
+#game.is-whip { filter: blur(9px) brightness(1.06) saturate(1.15); }

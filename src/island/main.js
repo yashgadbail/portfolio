@@ -151,17 +151,23 @@ function wireWishForm() {
   const status = $('[data-wish-status]');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const msg = form.message.value.trim();
+    // form.name is the <form>'s own name attribute, so read inputs via elements
+    const val = (n) => (form.elements[n]?.value || '').trim();
+    const msg = val('message');
     if (!msg) return;
     status.textContent = 'Tossing the coin…';
     form.querySelector('.wish__send').disabled = true;
     try {
+      const payload = { _subject: '🌠 A wish from the island', wish: msg, from: val('name') || 'Anonymous wisher', _template: 'table', _captcha: 'false' };
+      if (val('reply')) { payload.reply = val('reply'); payload._replyto = val('reply'); }
       const res = await fetch('https://formsubmit.co/ajax/' + profile.email, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ _subject: '🌠 A wish from the island', wish: msg, name: form.name.value || 'Anonymous wisher', reply_to: form.reply.value || '—', _template: 'table', _captcha: 'false' }),
+        body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error('relay said no');
+      const out = await res.json().catch(() => ({}));
+      // FormSubmit answers 200 even when it didn't accept the wish (e.g. pending activation)
+      if (!res.ok || String(out.success) !== 'true') throw new Error('relay said no');
       status.textContent = '✨ Splash. Your wish is in the well — it will find me.';
       form.message.value = '';
       audio.chime();

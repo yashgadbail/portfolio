@@ -371,7 +371,8 @@ export class World {
     this.addInteract('films', 'Open-air cinema — now showing', new THREE.Vector3(2.2, 0, 25.4), 2.4);
     // golden memory sparks — first-person notes woven into the world
     S.sparks = [];
-    const sparkSpots = { firstMachine: [1.6, -2.0], grind: null, trophy: [13.0, 6.2], teaching: [-4.9, 5.9], whysci: [-1.2, 24.8], island: [-13.2, -6.3] };
+    // keep sparks clear of other interact zones (nearest-wins makes overlaps flicker)
+    const sparkSpots = { firstMachine: [2.6, -1.6], grind: null, trophy: [10.4, 3.0], teaching: [-4.6, 7.3], whysci: [-1.2, 24.8], island: [-13.2, -6.3] };
     for (const mem of memories) {
       const spot = sparkSpots[mem.key];
       let pos;
@@ -488,7 +489,7 @@ export class World {
     this.addInteract('duck', 'Say hi to BUD-E', null, 1.9, () => this.duck.pet(), () => this.duck.pos);
     // the 'grind' memory spark lives inside, near the bed
     const pend = this.sf.sparks.find((s) => s.userData.pending);
-    if (pend) { const m = pend.userData.pending; pend.position.set(this.interiorOrigin.x - ROOM.w / 2 + 3.4, 0, this.interiorOrigin.z + 2.6); this.addInteract('mem:' + m.key, 'A small golden spark', pend.position.clone(), 1.5, null, null, { mem: m }); pend.userData.pending = null; }
+    if (pend) { const m = pend.userData.pending; pend.position.set(this.interiorOrigin.x - ROOM.w / 2 + 5.0, 0, this.interiorOrigin.z - 2.6); this.addInteract('mem:' + m.key, 'A small golden spark', pend.position.clone(), 1.5, null, null, { mem: m }); pend.userData.pending = null; }
   }
 
   addInteract(key, label, pos, radius, action = null, posFn = null, opts = {}) {

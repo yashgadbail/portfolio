@@ -390,11 +390,30 @@ export class World {
       else sp.userData.pending = mem;
     }
 
-    // villagers
+    // villagers — each carries a short story chain (told once, in order), then small talk
+    // TODO(yash): these are drafted lore lines — rewrite any that don't sound like your island
     this.npcs = [
-      new Npc(this.scene, { url: '/models/kenney/character-male-e.glb', pos: { x: -6.4, z: 2.45 }, heading: 0, mode: 'sit', seatY: 0.6, name: 'Aarav', lines: ['Yash taught our batch RAG pipelines last week. My retriever finally retrieves! 📚', 'He keeps saying “measure first”. Annoyingly correct.'] }),
-      new Npc(this.scene, { url: '/models/kenney/character-female-c.glb', pos: { x: 4.2, z: 8.3 }, heading: -0.6, mode: 'idle', name: 'Mira', lines: ['Shh — debugging a vector DB. Yash says the bug is always in the chunking. 🎧', 'He mentored 200 of us. I am the one with the headphones.'] }),
-      new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Tara', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]], lines: ['Beautiful day for an AR demo! 🥽', 'Have you met BUD-E? Big eyes, bigger heart. Yash built him. Obviously.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-male-e.glb', pos: { x: -6.4, z: 2.45 }, heading: 0, mode: 'sit', seatY: 0.6, name: 'Aarav',
+        chain: [
+          'Oh! A visitor. I’m Aarav — one of the two hundred. Yash taught our batch RAG pipelines, and my retriever finally retrieves. 📚',
+          'You know what he told me when my code broke for the ninth time? “The Martian didn’t quit at eight potatoes.” I still don’t know if that’s from the film.',
+          'Between us — I’m building my own little thing now. Don’t tell him yet. I want it to work first, like his did.',
+        ],
+        lines: ['He keeps saying “measure first”. Annoyingly correct.', 'Have you found all six golden memories? The one at the trophy made me sniffle.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-female-c.glb', pos: { x: 4.2, z: 8.3 }, heading: -0.6, mode: 'idle', name: 'Mira',
+        chain: [
+          'Shh — debugging a vector DB. Yash says the bug is always in the chunking. 🎧',
+          'It was in the chunking. Of course it was in the chunking. Don’t look at me like that.',
+          'He does this thing where he fixes your bug by asking you questions until YOU fix it. Rude. Effective. I’m stealing it.',
+        ],
+        lines: ['Deployed it! Zero errors for a whole hour. A personal best.', 'If you toss a wish in the well, it actually reaches him. I wished for faster embeddings. Twice.'] }),
+      new Npc(this.scene, { url: '/models/kenney/character-female-a.glb', pos: { x: -3, z: 8.5 }, heading: 0, mode: 'patrol', name: 'Tara', path: [[-3, 8.5], [-8.5, 8.0], [-11, 2.5], [-8.5, -2.5], [-3, -1.5], [-1.2, 4]],
+        chain: [
+          'Beautiful day for an AR demo! 🥽 I walk the island every day to map it. Yash says the best datasets are the ones you love.',
+          'Want the BUD-E story? Yash watched WALL·E, went quiet for a week, and then there was a robot in the garden with those eyes. That’s the whole story. It’s a good story.',
+          'The far bank cinema plays his favourites on loop. Sit on a log some night. The projector hums the way old rockets do.',
+        ],
+        lines: ['Have you met BUD-E? Big eyes, bigger heart. Yash built him. Obviously.', 'Twelve film references on this island. I’ve found eleven. The last one is driving me quietly insane.'] }),
     ];
     this.npcs.forEach((n, i) => this.addInteract('npc:' + i, `Talk to ${n.name}`, null, 2.2, null, () => n.pos, { npc: n }));
 

@@ -6,7 +6,7 @@ import { loadCharacter, MODEL_HEIGHT } from './Player.js';
  * mode: 'sit' | 'idle' | 'patrol' (walks between points)
  */
 export class Npc {
-  constructor(scene, { url, pos, heading = 0, mode = 'idle', seatY = 0, path = null, name = 'Friend', lines = [] }) {
+  constructor(scene, { url, pos, heading = 0, mode = 'idle', seatY = 0, path = null, name = 'Friend', lines = [], chain = [] }) {
     this.scene = scene;
     this.pos = new THREE.Vector3(pos.x, 0, pos.z);
     this.heading = heading;
@@ -15,6 +15,8 @@ export class Npc {
     this.path = path;
     this.name = name;
     this.lines = lines;
+    this.chain = chain; // story beats, told once, in order
+    this.chainIdx = 0;
     this.lineIdx = 0;
     this.group = new THREE.Group();
     this.group.position.copy(this.pos);
@@ -52,14 +54,18 @@ export class Npc {
     this.anim = name;
   }
 
-  /** returns the next line to say */
+  /** returns the next line to say: story chain first (once, in order), then small talk */
   talk() {
     this.talkT = 2.0;
     if (this.rig) { this._play('emote-yes', 0.1); }
+    if (this.chainIdx < this.chain.length) return this.chain[this.chainIdx++];
     const l = this.lines[this.lineIdx % this.lines.length];
     this.lineIdx++;
     return l;
   }
+
+  /** true once every story beat has been heard */
+  get storyDone() { return this.chainIdx >= this.chain.length; }
 
   update(dt, t, playerPos) {
     if (!this.rig) return;

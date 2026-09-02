@@ -268,3 +268,22 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; border-radius: 8
 /* ── whip pan blur on the canvas */
 #game { transition: filter 0.16s ease; }
 #game.is-whip { filter: blur(9px) brightness(1.06) saturate(1.15); }
+
+/* ── end credits roll (all ten chapters seen) */
+.credits { position: fixed; inset: 0; z-index: 75; background: #0d0805; overflow: hidden; opacity: 0; transition: opacity 0.6s; cursor: pointer; }
+.credits.is-on { opacity: 1; }
+.credits__roll { position: absolute; left: 24px; right: 24px; top: 0; text-align: center; transform: translateY(100vh); }
+.credits.is-on .credits__roll { animation: creditsroll 36s linear forwards; }
+@keyframes creditsroll { from { transform: translateY(100vh); } to { transform: translateY(-105%); } }
+.credits__kicker { font-family: var(--font-head); font-weight: 600; font-size: 0.85rem; letter-spacing: 0.3em; text-transform: uppercase; color: #cbb27e; }
+.credits__title { margin: 12px 0 8px; font-family: var(--font-head); font-weight: 700; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.25; color: #fff; }
+.credits__head { margin-top: 44px; margin-bottom: 12px; font-family: var(--font-head); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.34em; text-transform: uppercase; color: #d48a3c; }
+.credits__row { margin: 7px 0; font-family: var(--font-head); font-weight: 500; font-size: clamp(0.95rem, 2vw, 1.1rem); color: #f3e5cd; }
+.credits__row b { font-weight: 700; color: #fff; }
+.credits__scene { margin: 7px 0; font-family: var(--font-head); font-weight: 600; font-size: clamp(0.8rem, 1.7vw, 0.95rem); letter-spacing: 0.12em; color: #e8d5b5; }
+.credits__scene span { color: #d48a3c; margin-right: 12px; }
+.credits__name { font-family: var(--font-head); font-weight: 700; font-size: clamp(1.5rem, 4vw, 2.4rem); color: #fff; }
+.credits__end { margin-top: 60px; font-family: var(--font-head); font-weight: 700; font-size: clamp(1rem, 2.4vw, 1.4rem); letter-spacing: 0.24em; color: #ffd98a; }
+.credits__soft { margin: 26px 0 40vh; font-family: 'Caveat', cursive; font-size: clamp(1.2rem, 3vw, 1.7rem); line-height: 1.6; color: #cbb27e; }
+.credits__soft a { color: #ffd98a; }
+.credits__skip { position: absolute; right: 22px; bottom: 18px; color: rgba(255, 243, 220, 0.55); font-family: var(--font-head); font-weight: 600; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; }

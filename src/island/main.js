@@ -2,7 +2,7 @@ import { World } from './World.js';
 import { Input } from '../game/Input.js';
 import { Audio } from './Audio.js';
 import { PANELS } from '../game/panels.js';
-import { profile } from '../content.js';
+import { profile, sections } from '../content.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -166,7 +166,7 @@ function openPanel(key) {
     visited.add(key);
     $$(`[data-dot="${key}"]`).forEach((d) => d.classList.add('is-done'));
     $('[data-count]').textContent = `${visited.size}/${ORDER.length}`;
-    if (visited.size === ORDER.length) setTimeout(() => { audio.chime(); toast(`✨ You found everything! Thanks for visiting — <a href="mailto:${profile.email}">say hi</a>.`, 7000); }, 500);
+    if (visited.size === ORDER.length) finaleQueued = true; // credits roll after this panel closes
   }
 }
 function closePanel() {
@@ -178,7 +178,66 @@ function closePanel() {
   input.enabled = true;
   input.clearPressed();
   audio.close();
+  if (finaleQueued && !finaleDone) setTimeout(creditsRoll, 700);
 }
+
+/* ── finale: every chapter seen → the end credits roll */
+let finaleQueued = false, finaleDone = false;
+
+function creditsRoll() {
+  if (finaleDone || state !== 'play') return;
+  finaleDone = true;
+  state = 'credits';
+  input.enabled = false;
+  audio.chime();
+  const el = document.createElement('div');
+  el.className = 'credits';
+  const scenes = ORDER.map((k, i) => `<p class="credits__scene"><span>${String(i + 1).padStart(2, '0')}</span>${sections[k]?.slug || k}</p>`).join('');
+  el.innerHTML = `
+    <div class="credits__roll">
+      <p class="credits__kicker">and that was</p>
+      <p class="credits__title">${profile.name}<br>— THE ISLAND —</p>
+      <p class="credits__head">cast</p>
+      <p class="credits__row"><b>BUD-E</b> as himself</p>
+      <p class="credits__row"><b>Tara</b> — cartographer of small worlds</p>
+      <p class="credits__row"><b>Mira</b> — bug whisperer</p>
+      <p class="credits__row"><b>Aarav</b> — one of the two hundred</p>
+      <p class="credits__row"><b>the koi</b> — background artist</p>
+      <p class="credits__row"><b>you</b> — the visitor who stayed</p>
+      <p class="credits__head">scenes</p>
+      ${scenes}
+      <p class="credits__head">crew</p>
+      <p class="credits__row">casting by <b>kenney.nl</b> (CC0)</p>
+      <p class="credits__row">music by <b>Web Audio oscillators</b></p>
+      <p class="credits__row">second unit <b>TARS</b> · stunts <b>Wilhelm</b></p>
+      <p class="credits__row">doors <b>HAL 9000</b> (declined to open them)</p>
+      <p class="credits__row">towels by <b>Don't Panic Supply Co.</b></p>
+      <p class="credits__row">monolith appears courtesy of <b>the monolith</b></p>
+      <p class="credits__row">shot entirely on location, in a browser near you</p>
+      <p class="credits__head">written, built &amp; lived by</p>
+      <p class="credits__name">${profile.name}</p>
+      <p class="credits__end">THE ISLAND will return</p>
+      <p class="credits__soft">🌠 make a wish before you go — the well knows the way<br><a href="mailto:${profile.email}">${profile.email}</a></p>
+    </div>
+    <p class="credits__skip">click to skip</p>`;
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('is-on'));
+  const done = () => {
+    if (state !== 'credits') return;
+    el.classList.remove('is-on');
+    window.removeEventListener('keydown', done);
+    setTimeout(() => el.remove(), 700);
+    state = 'play';
+    input.enabled = true;
+    input.clearPressed();
+    toast(`✨ Thank you for watching the whole thing. Truly. — <a href="mailto:${profile.email}">say hi</a>`, 7000);
+  };
+  el.addEventListener('click', done);
+  window.addEventListener('keydown', done);
+  el.querySelector('.credits__roll').addEventListener('animationend', done);
+  if (import.meta.env.DEV) window.__creditsDone = done;
+}
+if (import.meta.env.DEV) window.__credits = () => { finaleQueued = true; finaleDone = false; creditsRoll(); };
 
 /** screen fade for transitions */
 function fade(fn, ms = 420) {
@@ -207,8 +266,8 @@ function goTo(key) {
   world.whipTo(() => {
     if (indoor && !world.inside) world.enterHouse();
     if (!indoor && world.inside) world.exitHouse();
-    // land safely inside the target's interact radius
-    world.player.reset({ x: pos.x, z: pos.z + Math.max(0.9, it.radius - 0.55) });
+    // land well inside the target's radius, close enough that it wins nearest-interact
+    world.player.reset({ x: pos.x, z: pos.z + Math.max(0.9, it.radius - 0.85) });
     world.player.heading = Math.PI;
   });
   setTimeout(() => { if (state === 'fade') { state = 'play'; input.enabled = true; input.clearPressed(); } }, 520);
@@ -316,7 +375,7 @@ function interact(it) {
       return;
     case 'duck':
       it.action();
-      talkShot(it, { html: 'BUD-E: <b>ooo—EE?</b> ❤️ <i>(he knows your face now. you are friends.)</i>', dur: 4600, fov: 26, subjectY: 0.8, sound: () => audio.coo() });
+      talkShot(it, { html: budeLine(), dur: 4600, fov: 26, subjectY: 0.8, sound: () => audio.coo() });
       return;
     case 'lamp':
       it.action(); audio.switchClick(); toast(world.nightTarget ? 'Good night 🌙' : 'Good morning ☀️');
@@ -366,6 +425,7 @@ function releaseShot() {
   world.endShot();
   bars(false);
   if (state === 'shot') { state = 'play'; input.enabled = true; input.clearPressed(); }
+  if (finaleQueued && !finaleDone) setTimeout(creditsRoll, 900);
 }
 
 /** every chapter opens like a scene: bars in, camera pushes in, then the panel */
@@ -377,6 +437,24 @@ function openShot(it) {
   const pos = it.posFn ? it.posFn() : it.pos;
   world.shotAt(pos.x, pos.z, { fov: 24, dur: 0.9 });
   setTimeout(() => { if (seq === shotSeq && state === 'shot') { if (PANELS[it.key]) openPanel(it.key); else releaseShot(); } }, 480);
+}
+
+/** BUD-E's friendship arc: four beats told once, then contented beeping */
+const BUDE_CHAIN = [
+  'BUD-E: <b>brrp?</b> 🤖 <i>(he scans you. twice. you appear to pass.)</i>',
+  'BUD-E: <b>ooo—EE!</b> ✨ <i>(he shows you a bottle cap he has been keeping. it is his favourite thing.)</i>',
+  'BUD-E: <b>ooo—EE? ❤️</b> <i>(he knows your face now. you are friends.)</i>',
+  'BUD-E: <b>—EE.</b> ❤️❤️ <i>(imprint complete. he will follow you anywhere. especially indoors.)</i>',
+];
+const BUDE_TALK = [
+  'BUD-E: <b>bip.</b> <i>(contentment, probably.)</i>',
+  'BUD-E: <b>wrrr—ooo.</b> 🎬 <i>(he is humming the WALL·E theme. close enough.)</i>',
+  'BUD-E: <b>EE—ooo!</b> 🌠 <i>(he aims his antenna at the wishing well. he knows things.)</i>',
+];
+let budeChainIdx = 0, budeTalkIdx = 0;
+function budeLine() {
+  if (budeChainIdx < BUDE_CHAIN.length) return BUDE_CHAIN[budeChainIdx++];
+  return BUDE_TALK[budeTalkIdx++ % BUDE_TALK.length];
 }
 
 /** dialogue as a scene: two-shot framing, line shown as a movie subtitle */

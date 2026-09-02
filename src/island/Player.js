@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mesh, toon, C, G } from './materials.js';
 
 /** Kenney "Mini Characters" (CC0) — rigged chibi with 32 clips */
-export const CHARACTER_URL = '/models/kenney/character-male-a.glb';
+export const CHARACTER_URL = './models/kenney/character-male-a.glb';
 export const MODEL_HEIGHT = 2.0; // world units
 let _loader;
 export function loadCharacter(url) {

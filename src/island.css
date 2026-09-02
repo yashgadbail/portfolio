@@ -30,12 +30,19 @@ kbd { display: inline-block; min-width: 24px; padding: 2px 7px; border-radius: 8
 .btn--go { font-size: 1.5rem; padding: 16px 44px; background: #fff1c9; }
 
 /* ───────────── loader */
-.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--orange); transition: opacity 0.6s, visibility 0.6s; }
+.loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0d0805; transition: opacity 0.6s, visibility 0.6s; }
 .loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
-.loader__card { text-align: center; color: #fff; }
-.loader__duck { font-size: 64px; animation: bob 1s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(-10px) rotate(-8deg); } }
-.loader__text { font-family: var(--font-head); font-weight: 600; font-size: 1.2rem; margin-top: 8px; }
+.loader__card { text-align: center; color: #fff6e3; animation: leadflick 0.24s steps(2) infinite; }
+@keyframes leadflick { 50% { opacity: 0.94; } }
+.loader__studio { font-family: var(--font-head); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.32em; color: #cbb27e; margin-bottom: 24px; }
+.loader__leader { position: relative; width: 172px; height: 172px; margin: 0 auto; border-radius: 50%; border: 3px solid rgba(255, 246, 227, 0.85); display: grid; place-items: center; overflow: hidden; background:
+  linear-gradient(rgba(255, 246, 227, 0.4), rgba(255, 246, 227, 0.4)) 50% 0 / 2px 100% no-repeat,
+  linear-gradient(rgba(255, 246, 227, 0.4), rgba(255, 246, 227, 0.4)) 0 50% / 100% 2px no-repeat,
+  radial-gradient(circle at center, transparent 56%, rgba(255, 246, 227, 0.35) 57%, rgba(255, 246, 227, 0.35) 60%, transparent 61%); }
+.loader__leader i { position: absolute; inset: 0; background: conic-gradient(rgba(255, 246, 227, 0.15) 0 42deg, transparent 42deg); animation: leadsweep 1s linear infinite; }
+@keyframes leadsweep { to { transform: rotate(360deg); } }
+.loader__leader span { position: relative; font-family: var(--font-head); font-weight: 700; font-size: 4.4rem; line-height: 1; color: #fff6e3; }
+.loader__text { font-family: 'Caveat', cursive; font-size: 1.4rem; margin-top: 22px; color: #cbb27e; }
 .loader h2 { font-family: var(--font-head); font-size: 2rem; }
 .loader p { margin: 10px 0 18px; }
 

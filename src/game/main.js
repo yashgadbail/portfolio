@@ -83,7 +83,7 @@ function finishLoading() {
 function showFatal() {
   loader.innerHTML = `<div class="loader__inner"><div class="loader__name">WebGL unavailable</div>
     <p style="color:#a9adc9;margin:12px 0 20px">Your browser could not start the 3D city. You can still read the classic version.</p>
-    <a class="btn" href="/classic.html">Open classic portfolio →</a></div>`;
+    <a class="btn" href="./classic.html">Open classic portfolio →</a></div>`;
 }
 
 // ── start / menu --------------------------------------------------------------

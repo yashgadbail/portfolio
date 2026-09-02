@@ -28,13 +28,18 @@ let sleeping = false;
 
 // ── boot
 const loader = $('.loader');
+// film-leader countdown: 3 → 2 → 1, looping until the world is ready
+const countTick = setInterval(() => {
+  const el = document.querySelector('[data-count-num]');
+  if (el) el.textContent = el.textContent === '1' ? '3' : String(+el.textContent - 1);
+}, 1000);
 requestAnimationFrame(() => {
   try {
     world = new World($('#game'), { quality: lowPower ? 'low' : 'high' });
     if (import.meta.env.DEV) { window.__world = world; window.__dbg = () => ({ state, throttle: input?.throttle, steer: input?.steer, enabled: input?.enabled, keys: [...(input?.keys || [])] }); window.__input = () => input; }
   } catch (e) {
     console.error(e);
-    loader.innerHTML = `<div class="loader__card"><h2>Oops</h2><p>Your browser couldn't start the 3D island.</p><a class="btn" href="/classic.html">Open the classic version →</a></div>`;
+    loader.innerHTML = `<div class="loader__card"><h2>Oops</h2><p>Your browser couldn't start the 3D island.</p><a class="btn" href="./classic.html">Open the classic version →</a></div>`;
     return;
   }
   input = new Input();
@@ -51,6 +56,7 @@ requestAnimationFrame(() => {
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function ready() {
+  clearInterval(countTick);
   loader.classList.add('is-done');
   if (!reducedMotion) world.startCinematic();
   loop();

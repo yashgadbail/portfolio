@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
+  base: './', // works at a domain root and under a sub-path (GitHub Pages)
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <title>Yash Gadbail — Yash's Island</title>
+    <meta
+      name="description"
+      content="Walk around Yash Gadbail's little island — a playable Three.js portfolio. Automation & AI engineer, AR/VR explorer, researcher and tech educator from Pune, India."
+    />
+    <meta name="theme-color" content="#e8a85c" />
+    <meta property="og:title" content="Yash's Island — Yash Gadbail" />
+    <meta property="og:description" content="A cozy, playable 3D portfolio. Pet the duck, kick the ball, find the trophy." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="module" crossorigin src="./assets/main-DzlRAvUc.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/content-DNiPeSUZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/panels-PJHU6_FU.js">
+    <link rel="stylesheet" crossorigin href="./assets/main-CGab9qsJ.css">
+  </head>
+  <body>
+    <canvas id="game" aria-label="Yash's Island — a playable 3D portfolio"></canvas>
+
+    <!-- Loader: old-film countdown leader -->
+    <div class="loader">
+      <div class="loader__card">
+        <p class="loader__studio">YASH GADBAIL PICTURES</p>
+        <div class="loader__leader">
+          <i></i>
+          <span data-count-num>3</span>
+        </div>
+        <p class="loader__text">building the island…</p>
+      </div>
+    </div>
+
+    <!-- Pre-roll: ratings band + studio ident (skippable, once per session) -->
+    <div class="preroll" aria-hidden="true">
+      <div class="preroll__card preroll__card--band">
+        <div class="preroll__inner">
+          <p class="preroll__small">THE FOLLOWING PORTFOLIO HAS BEEN APPROVED FOR</p>
+          <p class="preroll__big">ALL AUDIENCES</p>
+          <p class="preroll__small">INCLUDING REPLICANTS, DROIDS, AND PEOPLE WHO TALK DURING MOVIES</p>
+          <p class="preroll__rated">RATED E · EVERYONE — CONTAINS SCENES OF RECKLESS COZINESS</p>
+        </div>
+      </div>
+      <div class="preroll__card preroll__card--ident">
+        <div class="preroll__inner">
+          <p class="preroll__studio">YASH GADBAIL <span>PICTURES</span></p>
+          <p class="preroll__motto">computer magic, since the monolith</p>
+        </div>
+      </div>
+      <p class="preroll__skip">click to skip</p>
+    </div>
+
+    <!-- Title sequence: letterboxed credits over a live flyover, ending on a minimal menu card -->
+    <section class="cine" aria-label="Start">
+      <div class="cine__bar cine__bar--top"></div>
+      <div class="cine__bar cine__bar--bot"></div>
+      <div class="cine__card" data-cine="0">
+        <p class="cine__pre">a Yash Gadbail production</p>
+        <h1 class="cine__name" data-name></h1>
+        <p class="cine__sub">— THE ISLAND —</p>
+      </div>
+      <div class="cine__card" data-cine="1"><p class="cine__credit"><span>starring</span>BUD-E, a very good robot</p></div>
+      <div class="cine__card" data-cine="2"><p class="cine__credit"><span>with</span>Tara · Aarav · three patient drones · a koi pond</p></div>
+      <div class="cine__card" data-cine="3"><p class="cine__credit"><span>and</span>you</p></div>
+      <div class="cine__card cine__card--menu" data-cine="menu">
+        <h1 class="cine__name cine__name--menu" data-name></h1>
+        <p class="cine__sub">— THE ISLAND —</p>
+        <button class="btn btn--go" data-start>Let's go</button>
+        <p class="cine__hint cine__hint--keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>E</kbd> interact · <kbd>Space</kbd> jump</p>
+        <p class="cine__hint cine__hint--touch">joystick to walk · buttons to jump, run &amp; interact</p>
+        <a class="cine__classic" href="./classic.html">prefer a normal page? classic version →</a>
+      </div>
+      <p class="cine__license">characters by <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0) · built with Three.js · rated E for everyone</p>
+      <p class="cine__skip">click to skip</p>
+    </section>
+
+    <!-- HUD -->
+    <div class="hud">
+      <div class="hud__top">
+        <button class="round-btn" data-help aria-label="Help">?</button>
+        <div class="progress">
+          <span class="progress__label">Found</span>
+          <span class="progress__dots">
+            <i data-dot="about" title="Portrait"></i><i data-dot="projects" title="PC"></i><i data-dot="skills" title="Whiteboard"></i><i data-dot="education" title="Bookshelf"></i>
+            <i data-dot="notes" title="Fridge"></i><i data-dot="achievements" title="Trophy"></i><i data-dot="thoughts" title="Campfire"></i><i data-dot="wishes" title="Wishing well"></i><i data-dot="films" title="Cinema"></i><i data-dot="contact" title="Mailbox"></i>
+          </span>
+          <b data-count>0/10</b>
+        </div>
+        <div class="film" title="Movie references found"><span>🎬</span><b data-eggs>0/12</b></div>
+        <button class="round-btn" data-sound aria-label="Toggle sound"><span class="on">🔊</span><span class="off">🔇</span></button>
+      </div>
+      <div class="prompt"><kbd>E</kbd><span>Interact</span></div>
+      <div class="toast"></div>
+      <div class="zzz"><span>z</span><span>z</span><span>z</span></div>
+      <!-- touch -->
+      <div class="joystick"><div class="joystick__base"></div><div class="joystick__knob"></div></div>
+      <div class="touch-btns">
+        <button class="tbtn tbtn--action" data-btn="action">E</button>
+        <button class="tbtn" data-btn="jump">⤒</button>
+        <button class="tbtn" data-btn="boost">🏃</button>
+      </div>
+    </div>
+
+    <!-- Help / quick travel -->
+    <section class="help" aria-label="Help">
+      <div class="card">
+        <button class="card__close" data-help-close aria-label="Close">×</button>
+        <div class="card__scroll">
+        <h2>How to play</h2>
+        <div class="help__grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><p>Move</p></div>
+          <div><kbd>Shift</kbd><p>Run (hold)</p></div>
+          <div><kbd>Space</kbd><p>Jump</p></div>
+          <div><kbd>E</kbd><p>Interact</p></div>
+          <div><kbd>Scroll</kbd><p>Zoom</p></div>
+          <div><kbd>Esc</kbd><p>This menu</p></div>
+        </div>
+        <h3>Quick travel</h3>
+        <div class="help__nav">
+          <button data-go="enter">🏠 Front door</button>
+          <button data-go="about">🖼️ Portrait · About</button>
+          <button data-go="projects">💻 PC · Projects</button>
+          <button data-go="skills">🧠 Whiteboard · Skills</button>
+          <button data-go="education">📚 Bookshelf · Education</button>
+          <button data-go="notes">🧊 Fridge · Notes</button>
+          <button data-go="achievements">🏆 Trophy · Achievements</button>
+          <button data-go="thoughts">🔥 Campfire · Thoughts</button>
+          <button data-go="wishes">🌠 Wishing well · Wish list</button>
+          <button data-go="films">🎬 Cinema · My films</button>
+          <button data-go="contact">📮 Mailbox · Contact</button>
+          <button data-go="lamp">💡 Lamp · Day/Night</button>
+          <button data-go="sleep">🛏️ Bed · Nap</button>
+          <button data-go="duck">🤖 BUD-E</button>
+        </div>
+        <h3>🎬 Film buff track <small data-eggs-help>0/12</small></h3>
+        <p class="help__hint">Twelve sci-fi movie references are hidden around the island and inside the house. Walk up and press <kbd>E</kbd> when you spot one.</p>
+        <ul class="eggs" data-egg-list></ul>
+        <p class="help__foot"><a href="./classic.html">Classic version →</a> · <a href="./neon.html">Neon city (experimental) →</a> · Characters: <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0)</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- transition fade -->
+    <div class="fade"></div>
+
+    <!-- letterbox bars for interaction shots -->
+    <div class="shotbars"><i></i><i></i></div>
+
+    <!-- scene slate for transitions -->
+    <div class="slate"><p class="slate__no"></p><p class="slate__slug"></p></div>
+
+    <!-- Content popup -->
+    <section class="popup" aria-hidden="true">
+      <div class="card card--popup">
+        <button class="card__close popup__close" aria-label="Close">×</button>
+        <div class="popup__body"></div>
+      </div>
+    </section>
+
+  </body>
+</html>

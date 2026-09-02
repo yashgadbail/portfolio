@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Yash Gadbail — Classic portfolio</title>
+    <meta
+      name="description"
+      content="Portfolio of Yash Gadbail — automation & AI engineer, AR/VR explorer, researcher and tech educator from Pune, India."
+    />
+    <meta name="theme-color" content="#05060c" />
+    <meta property="og:title" content="Yash Gadbail — Portfolio" />
+    <meta property="og:description" content="I do computer magic with AI. Automation · AI · AR/VR · Research." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700;800&family=Manrope:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="./assets/classic-qXDH3_Re.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/content-DNiPeSUZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/UnrealBloomPass-CPCkrHXS.js">
+    <link rel="stylesheet" crossorigin href="./assets/classic-CoxlPNFb.css">
+  </head>
+  <body>
+    <!-- 3D background -->
+    <canvas id="webgl" aria-hidden="true"></canvas>
+
+    <!-- Loader -->
+    <div id="loader" class="loader" aria-live="polite">
+      <div class="loader__inner">
+        <div class="loader__name" data-name></div>
+        <div class="loader__bar"><span class="loader__fill"></span></div>
+        <div class="loader__pct"><span data-pct>0</span>%</div>
+      </div>
+    </div>
+
+    <!-- Custom cursor -->
+    <div class="cursor" aria-hidden="true">
+      <div class="cursor__dot"></div>
+      <div class="cursor__ring"></div>
+    </div>
+
+    <!-- Nav -->
+    <header class="nav">
+      <a href="#hero" class="nav__logo" data-hover>
+        <span class="nav__logo-mark">Y</span><span class="nav__logo-text">ash<em>.</em></span>
+      </a>
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#about" data-hover data-nav="1">About</a>
+        <a href="#thoughts" data-hover data-nav="2">Thoughts</a>
+        <a href="#achievements" data-hover data-nav="3">Achievements</a>
+        <a href="#projects" data-hover data-nav="4">Work</a>
+        <a href="#contact" data-hover data-nav="5">Contact</a>
+        <a href="./" data-hover class="nav__cta">▶ Play the city</a>
+      </nav>
+      <button class="nav__burger" aria-label="Open menu" aria-expanded="false" data-hover>
+        <span></span><span></span>
+      </button>
+    </header>
+
+    <!-- Side progress -->
+    <aside class="progress" aria-hidden="true">
+      <div class="progress__track"><div class="progress__thumb"></div></div>
+      <div class="progress__label"><span data-section-name>Intro</span></div>
+    </aside>
+
+    <main id="main">
+      <!-- 0 — HERO -->
+      <section id="hero" class="section hero" data-section="0">
+        <div class="hero__inner">
+          <p class="hero__eyebrow reveal">
+            <span class="dot"></span>
+            <span data-availability></span>
+          </p>
+          <h1 class="hero__title">
+            <span class="line"><span class="word" data-first-name></span></span>
+            <span class="line"><span class="word hero__title-last" data-last-name></span></span>
+          </h1>
+          <p class="hero__role reveal">
+            <span class="hero__role-prefix">—</span>
+            <span class="hero__role-text" data-role></span>
+          </p>
+          <p class="hero__tagline reveal" data-tagline></p>
+        </div>
+        <div class="hero__scroll reveal">
+          <span class="hero__scroll-line"></span>
+          <span>scroll to explore</span>
+        </div>
+        <div class="hero__meta reveal">
+          <span data-location></span>
+          <span data-pronouns></span>
+        </div>
+      </section>
+
+      <!-- 1 — ABOUT -->
+      <section id="about" class="section about" data-section="1">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow reveal" data-eyebrow="about"></p>
+            <h2 class="h2 reveal" data-heading="about"></h2>
+          </div>
+          <div class="about__grid">
+            <p class="about__intro lead reveal" data-intro></p>
+            <ol class="timeline" data-experience></ol>
+          </div>
+        </div>
+        <div class="marquee" aria-label="Skills">
+          <div class="marquee__track" data-skills></div>
+        </div>
+      </section>
+
+      <!-- 2 — THOUGHTS -->
+      <section id="thoughts" class="section thoughts" data-section="2">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow reveal" data-eyebrow="thoughts"></p>
+            <h2 class="h2 reveal" data-heading="thoughts"></h2>
+          </div>
+          <div class="thoughts__list" data-thoughts></div>
+        </div>
+      </section>
+
+      <!-- 3 — ACHIEVEMENTS -->
+      <section id="achievements" class="section achievements" data-section="3">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow reveal" data-eyebrow="achievements"></p>
+            <h2 class="h2 reveal" data-heading="achievements"></h2>
+          </div>
+          <div class="ach__grid" data-achievements></div>
+        </div>
+      </section>
+
+      <!-- 4 — PROJECTS -->
+      <section id="projects" class="section projects" data-section="4">
+        <div class="container">
+          <div class="section__head">
+            <p class="eyebrow reveal" data-eyebrow="projects"></p>
+            <h2 class="h2 reveal" data-heading="projects"></h2>
+          </div>
+          <ul class="proj__list" data-projects></ul>
+        </div>
+      </section>
+
+      <!-- 5 — CONTACT -->
+      <section id="contact" class="section contact" data-section="5">
+        <div class="container">
+          <p class="eyebrow reveal" data-eyebrow="contact"></p>
+          <h2 class="contact__title reveal" data-heading="contact"></h2>
+          <a class="contact__email reveal" data-hover data-email-link>
+            <span data-email></span>
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M7 17L17 7M9 7h8v8" />
+            </svg>
+          </a>
+          <ul class="socials reveal" data-socials></ul>
+        </div>
+        <footer class="footer">
+          <span>© <span data-year></span> <span data-name></span></span>
+          <span class="footer__built">Built with Three.js, GLSL & too much coffee ☕</span>
+          <a href="#hero" data-hover class="footer__top">Back to top ↑</a>
+        </footer>
+      </section>
+    </main>
+
+    <!-- Mobile menu -->
+    <div class="menu" aria-hidden="true">
+      <a href="#about" data-hover>About</a>
+      <a href="#thoughts" data-hover>Thoughts</a>
+      <a href="#achievements" data-hover>Achievements</a>
+      <a href="#projects" data-hover>Work</a>
+      <a href="#contact" data-hover>Contact</a>
+    </div>
+
+  </body>
+</html>

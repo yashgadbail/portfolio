@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # also force-pushes the built site to the hostinger-deploy branch
   pages: write
   id-token: write
 
@@ -28,6 +28,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      - name: Publish build to hostinger-deploy branch
+        run: |
+          cd dist
+          git init -b hostinger-deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "build ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hostinger-deploy
+      - name: Ping Hostinger deploy webhook (optional)
+        env:
+          HOOK: ${{ secrets.HOSTINGER_WEBHOOK }}
+        run: if [ -n "$HOOK" ]; then curl -fsS "$HOOK" || true; fi
 
   deploy:
     needs: build

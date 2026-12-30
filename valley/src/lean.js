@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import list from './lite.json';
 import { crashes, forgive } from './alive.js';
-import { vehicles } from './worlds/index.js';
 const A = navigator.userAgent, ask = new URLSearchParams(location.search).get('lean');
 const touch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1 && /Macintosh/.test(A), safari = /AppleWebKit/.test(A) && !/Chrome|Chromium|Android/.test(A);
 const small = touch || safari, died = crashes();
@@ -37,6 +36,6 @@ export async function nearby(g, WAY, build) {
     if (x.now || x.cut) { await wait(300); continue; }
     const d = g.rider.dir, want = [x.here]; if (x.asked) want.push(x.asked.world); else for (let k = 1; k < L && want.length < 2; k++) { const n = WAY[(x.leg + d * k + L * 2) % L][0]; if (n !== 'valley' && n !== x.here && !g.failed?.[n]) want.push(n); }
     const old = Object.keys(x.worlds).find((n) => !want.includes(n)); if (old) { await wait(x.since > 1.5 && unload(g, old) ? 60 : 250); continue; }          // first one goes, then one comes: never three at a time
-    const next = want.find((n) => n !== 'valley' && !x.views[n] && !g.failed?.[n]); if (next) { const n = Object.keys(g.rider.rides).length; await build(next); if (Object.keys(g.rider.rides).length > n) await vehicles(g, next); } else await wait(500);
+    const next = want.find((n) => n !== 'valley' && !x.views[n] && !g.failed?.[n]); if (next) await build(next); else await wait(500);
   }
 }

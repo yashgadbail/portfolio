@@ -7,6 +7,7 @@ import { clamp, lerp, smooth, rng, vnoise } from '../noise.js';
 import { style } from '../crossing.js';
 import { Human, Dog, Arm } from './scrap-robots.js';
 import { Herd, lighter } from './scrap-herd.js';
+import { Pools, n01 } from './pools.js';
 import { SEE, uOff, outline, ofParts, ofObject, spread, clear, join, heading } from './jungle-solid.js';
 
 export const FROM = 2260, TO = 2720;
@@ -52,14 +53,17 @@ export async function build(g, get) {
     air: { a: [0.62, 0.40, 0.25], b: [0.19, 0.20, 0.25], s: [1.42, 0.75, 0.31], d: [0.0040, 0.040, 5.0] }, mist: { a: [0.17, 0.11, 0.07], s: [2.0, 1.08, 0.48], k: [0.010, 0.16, 0.05, 150] },
     sky: { map: sky, az: 215.9, k: 0.8, lift: 0.075, tint: [0.98, 0.72, 0.52], haze: 6.5, fog: 0.9, soft: 3.2, glsl: 'float da = atan(d.x,-d.z)-atan(uSunO.x,-uSunO.z); da -= 6.2831853*floor(da/6.2831853+0.5); vec2 o = vec2(da, d.y-0.075)/vec2(0.17,0.105); float oo = dot(o,o); c = mix(c, min(c, hazeG(d)*0.9+0.05), exp(-oo*oo)); c += vec3(1.0,0.66,0.34)*(smoothstep(0.99972,0.99990,s)*34.0+0.75*pow(s,260.0)+0.30*pow(s,28.0));' } });
   await breathe();
-  const dirt = soil({ a: 'path', b: 'mud', ka: 0.30, kb: 0.20, key: 'scrap', relief: 1.0, uniforms: { tC: { value: tex('asphalt') } }, fragPars: `uniform sampler2D tC; float gWet; ${TWO}`, code: /* glsl */`
+  // puddles he is bound to meet: long ones in the line of the lane, never two alike; between them what the rain left
+  const lows = []; { const R7 = rng(77); for (let s = FROM + 22; s < TO + 40; s += lerp(34, 62, R7())) lows.push([s, lerp(-0.9, 0.9, R7()), lerp(2.0, 4.2, R7()), lerp(0.7, 1.6, R7())]); }
+  const pools = (w.pools = new Pools(w, g, { small, from: FROM - 90, to: TO + 270, half: 13.5, dry: 0.60, full: 0.72, ride: 'racer', splash: { force: 0.66, wide: 0.07, tyres: 2, n: small ? 700 : 3600 }, level: (s, side) => { let v = n01(s * 0.21 + 31, side * 0.19 + 7) * 0.57 + n01(s * 0.43 + 3, side * 0.39 + 19) * 0.345 + 0.035 * Math.exp(-(((Math.abs(side + 0.18 * Math.sin((s - FROM) * 0.043)) - 0.92) / 0.30) ** 4)); for (const [a, c, len, wide] of lows) if (Math.abs(a - s) < len * 1.8) v = Math.max(v, 0.80 - 0.17 * Math.hypot((s - a) / len, (side - c) / wide) * (0.75 + 0.5 * n01(s * 0.9 + a, side * 1.3))); return v; } }));
+  const dirt = soil({ a: 'path', b: 'mud', ka: 0.30, kb: 0.20, key: 'scrap', relief: 1.0, uniforms: { tC: { value: tex('asphalt') }, ...pools.uniforms }, fragPars: `uniform sampler2D tC; float gWet; ${TWO} ${pools.glsl}`, normal: 'if (uRings > 0.5 && gWet > 0.03) { vec2 g = rings(q); d += vec3(g.x, 0.0, g.y)*smoothstep(0.03,0.55,gWet)*(1.0-smoothstep(16.0,34.0,length(vHaze))); }', code: /* glsl */`
       float l = dot(A, vec3(0.333))/0.30, m = f2(q*0.05+3.0), m2 = fb(q*0.42), m3 = f2(q*1.7+5.0); vec3 as = texture2D(tC, q*0.21).rgb;
       vec3 dry = mix(vec3(0.120,0.086,0.060), vec3(0.190,0.140,0.098), smoothstep(0.3,0.7,m2)); c = dry*(0.35+0.70*l)*(0.72+0.34*dot(A2,vec3(1.0)));
       float hard = smoothstep(0.50,0.56,m+0.16*(m2-0.5)); c = mix(c, as*vec3(0.40,0.36,0.32), hard*0.75);
       float rust = smoothstep(0.52,0.78,m2)*smoothstep(0.35,0.65,m3); c = mix(c, vec3(0.115,0.046,0.022)*(0.5+0.7*l), rust*0.55);
       float path = exp(-pow(side/2.7,4.0)); float tr = exp(-pow((abs(side+0.18*sin(s*0.043))-0.92)/0.30,4.0)); c *= 1.0-0.24*tr*path;
       float off = smoothstep(5.0,16.0,abs(side)); c = mix(c, mix(vec3(0.075,0.045,0.030), vec3(0.036,0.030,0.028), smoothstep(0.35,0.62,m3))*(0.4+0.8*l), off*0.80); float oil = smoothstep(0.66,0.74,f2(q*0.33+17.0)); c = mix(c, vec3(0.016,0.013,0.012), oil*0.72);
-      float pud = f2(q*vec2(0.21,0.17)+31.0)+0.035*tr+0.055*(m3-0.47)+0.06*(l-1.0); gWet = smoothstep(0.60,0.70,pud)*smoothstep(0.90,0.97,n.y)*(1.0-smoothstep(9.0,13.0,abs(side))); c = mix(c, c*0.62, smoothstep(0.50,0.62,pud)); c = mix(c, c*0.24, smoothstep(0.0,0.6,gWet)); c = mix(c, B*vec3(0.95,0.72,0.55), gRock*0.9);
+      float pud = pool(s+${FROM.toFixed(1)}, side)+0.040*(m3-0.47)+0.022*(l-1.0); gWet = smoothstep(0.60,0.70,pud)*smoothstep(0.90,0.97,n.y)*(1.0-smoothstep(9.0,13.0,abs(side))); c = mix(c, c*0.62, smoothstep(0.50,0.62,pud)); c = mix(c, c*0.24, smoothstep(0.0,0.6,gWet)); c = mix(c, B*vec3(0.95,0.72,0.55), gRock*0.9);
       gB = (1.0-0.35*path)*(1.0-smoothstep(0.35,0.9,gWet)); gR = mix(mix(0.93,0.42,oil), 0.045, smoothstep(0.30,0.85,gWet));` });
   await w.ground(dirt, { w0: 31, c1: 2.5, w1: 60, cast: false, size: 700 }); say_('ground');
 
@@ -126,11 +130,11 @@ function life(w, need) {
   const base = w.update.bind(w), B = w.bots, eye = new THREE.Vector3(), hook = new THREE.Vector3(), top = new THREE.Vector3();
   const bodies = B.map((b) => [0, 0, b instanceof Arm ? 0.62 : b instanceof Dog ? 0.42 : b.kind === 'slump' ? 0.55 : 0.40]), moving = () => { B.forEach((b, i) => { bodies[i][0] = b.root.position.x; bodies[i][1] = b.root.position.z; }); return bodies; };
   const wake = (b, delay = 0) => { if (b.awake || b.due !== undefined) return; b.due = delay; };
-  w.begin = function () { this.t = 0; this.act = null; this.count = 0; this.won = false; this.D = 1; this.lampT = 0; this.told = false; this.up = 0; this.vy = 0; this.slew = 0; this.vs = 0; this.go = false; this.swing = 0; this.lamp.value = 0; for (const b of B) { b.reset(); b.due = undefined; } };
+  w.begin = function () { this.t = 0; this.act = null; this.count = 0; this.won = false; this.D = 1; this.lampT = 0; this.told = false; this.up = 0; this.vy = 0; this.slew = 0; this.vs = 0; this.pools.begin(); this.go = false; this.swing = 0; this.lamp.value = 0; for (const b of B) { b.reset(); b.due = undefined; } };
   /** Space: the horn. The two nearest hear it; the rest is up to them */
   w.action = function (r) { this.g.sound?.cue?.('horn', { x: r.root.position.x, y: r.root.position.y + 1, z: r.root.position.z, gain: 1 }); const D = heading(r), on = (b) => D * (b.s - r.s), L = B.filter((b) => !b.awake && !b.late && on(b) > -9 && on(b) < 44).sort((a, b) => on(a) - on(b)); if (L[0]) wake(L[0], 0.15); if (L[1]) wake(L[1], 0.75); };
   w.update = function (dt, t, r) {
-    base(dt, t, r); uOff.value = smooth(2.6, 4.8, Math.abs(r.side)); join(this, 'scrap', moving); const D = (this.D = heading(r)), have = this.g.quest?.won?.has?.('scrap'); const Y = this.root.position.y, cam = this.g.camera.position, here = r.s > FROM - 40 && r.s < TO + 20; veil(this.dust, dt, r); eye.copy(r.root.position); eye.y += 1.35 - Y; const T = eye;
+    base(dt, t, r); uOff.value = smooth(2.6, 4.8, Math.abs(r.side)); join(this, 'scrap', moving); const D = (this.D = heading(r)), have = this.g.quest?.won?.has?.('scrap'); const Y = this.root.position.y, cam = this.g.camera.position, here = r.s > FROM - 40 && r.s < TO + 20; this.pools.update(dt, t, r); veil(this.dust, dt, r, this.pools.wet); eye.copy(r.root.position); eye.y += 1.35 - Y; const T = eye;
     let near = false; for (const b of B) {
       if (b.due !== undefined) { b.due -= dt; if (b.due <= 0) { b.due = undefined; b.awake = true; b.T = 0.001; if (!b.late) { this.count++; if (!have) this.g.quest?.count?.(Math.min(this.count, need), need, 'robots'); } this.g.sound?.cue?.(b instanceof Arm ? 'servo' : 'wake', { x: b.root.position.x, y: b.root.position.y + Y + 1, z: b.root.position.z, gain: 1 }); } }
       // passing it on: a look at the next one, the light on the chest, and that one wakes
@@ -158,8 +162,8 @@ function life(w, need) {
   w.leave = function () { this.g.shake = 0; this.act = null; }; return w;
 }
 /** what one tyre raises on packed ground: a thin low veil without single puffs */
-function veil(d, dt, r) {
-  d.u.uNow.value += dt; if (r.v < 5) return; d.due = (d.due ?? 0) + dt * Math.min(34, r.v * 2.2); const h = r.heading, fx = -Math.sin(h), fz = -Math.cos(h), P = r.root.position, j = () => Math.random() - 0.5;
+function veil(d, dt, r, wet) {
+  d.u.uNow.value += dt; if (r.v < 5 || wet > 0.15) return; d.due = (d.due ?? 0) + dt * Math.min(34, r.v * 2.2); const h = r.heading, fx = -Math.sin(h), fz = -Math.cos(h), P = r.root.position, j = () => Math.random() - 0.5;
   while (d.due > 1) { d.due--; const b = 0.75 + Math.random() * r.v * dt; d.emit(P.x - fx * b + j() * 0.16, P.y - r.y0 + 0.05, P.z - fz * b + j() * 0.16, fx * r.v * 0.06 + j() * 0.5, 0.12 + Math.random() * 0.28, fz * r.v * 0.06 + j() * 0.5, 1.2 + Math.random() * 0.8); }
 }
 const UP = new THREE.Vector3(0, 1, 0), m0 = (w) => w.sling[0].material;

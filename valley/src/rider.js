@@ -124,7 +124,9 @@ export class Rider {
     }
     this.off = damp(this.off, smooth(1.75, 3.0, Math.abs(this.side)) * (W.road === false ? 0 : 1), 6, dt);
     const x = this.p.x, z = this.p.z, y = W.ground(x, z, this.s, this.side); this.y0 = W.base(this.s); this.gy = y; this.up = y - this.y0;
-    const hx = -Math.sin(this.heading), hz = -Math.cos(this.heading), D = this.free ? 1 : this.dir, g1 = W.ground(x + hx * 0.9, z + hz * 0.9, this.s + 0.9 * (this.free ? Math.cos(this.heading - this.p.heading) : D), this.side), g0 = W.ground(x - hx * 0.9, z - hz * 0.9, this.s - 0.9 * (this.free ? Math.cos(this.heading - this.p.heading) : D), this.side); this.grade = damp(this.grade, clamp((g1 - g0) / 1.8, -0.7, 0.7), 14, dt);
+    const hx = -Math.sin(this.heading), hz = -Math.cos(this.heading), D = this.free ? 1 : this.dir, ds = 0.9 * (this.free ? Math.cos(this.heading - this.p.heading) : D), g1 = W.ground(x + hx * 0.9, z + hz * 0.9, this.s + ds, this.side), g0 = W.ground(x - hx * 0.9, z - hz * 0.9, this.s - ds, this.side);
+    // only the valley climbs with the line of the road. The other worlds lie level on it and are lifted along with him, so that slope is not one he can see
+    const lift = W.name === 'valley' ? 0 : W.base(this.s + ds) - W.base(this.s - ds); this.grade = damp(this.grade, clamp((g1 - g0 - lift) / 1.8, -0.7, 0.7), 14, dt);
     let curve; if (this.free) curve = turnOf(this.heading - h0) / Math.max(dt, 1e-4) / Math.max(this.v, 1.6); else { W.at(this.s + 2.2 * D, this.side, _n); curve = turnOf(_n.heading - this.p.heading) / 2.2; } curve = this.curve = damp(this.curve, clamp(curve, -0.6, 0.6), this.free ? 7 : 30, dt);
     const loose = this.off * (0.4 + 0.6 * W.soft), rough = lerp(1, 0.35, this.wet); this.bump = damp(this.bump, (Math.sin(this.s * 9.1) * 0.35 + Math.sin(this.s * 23.7) * 0.25) * 0.006 * Math.min(1, this.v / 5) * (1 + loose * 2.2) * rough, 40, dt);
     this.root.position.set(x, y + this.bump + this.hop * 0.25, z); this.root.rotation.set(0, this.heading, 0);

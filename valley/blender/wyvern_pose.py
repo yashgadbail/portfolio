@@ -21,7 +21,9 @@ g=dijkstra(G,indices=near((1.99,2.99,1.79))); ring=lambda q,e=0.05: V[np.abs(g-q
 tp=[np.array([0,-1.12,2.05])]+[ring(q) for q in (5.2,4.5,3.8,3.1,2.4,1.7,0.95)]+[V[near((1.99,2.99,1.79))]]
 print('TAIL',[p.round(2).tolist() for p in tp])
 add('hips',None,(0,-1.30,2.15),(0,-1.65,2.75)); add('chest','hips',(0,-1.65,2.75),(0,-1.95,3.35))
-add('neck1','chest',(0,-1.95,3.35),(0,-1.88,3.80)); add('neck2','neck1',(0,-1.88,3.80),(0,-1.72,4.22)); add('neck3','neck2',(0,-1.72,4.22),(0,-1.86,4.62)); add('head','neck3',(0,-1.86,4.62),(0,-2.75,4.42))
+NK=np.array([[0,-1.95,3.28],[0,-1.91,3.56],[0,-1.84,3.84],[0,-1.77,4.10],[0,-1.75,4.35],[0,-1.84,4.58]])   # the middle of the neck, from the chest to the skull
+for k in range(5): add(f'neck{k+1}',f'neck{k}' if k else 'chest',NK[k],NK[k+1])
+add('head','neck5',NK[5],(0,-2.75,4.42))
 for k in range(8): add(f'tail{k+1}','hips' if k==0 else f'tail{k}',tp[k],tp[k+1])
 W={'R':dict(sh=(-.62,-1.90,3.22),el=(-1.17,-1.60,2.74),wr=(-1.38,-2.00,3.66),tips=[(-2.07,-2.87,.88),(-2.46,-1.57,.48),(-2.31,-.59,.23),(-1.71,-.66,1.12)],hip=(-.45,-1.35,2.02),kn=(-.72,-1.85,1.28),hk=(-.80,-1.33,.80),ft=(-.98,-1.68,.16),toe=(-1.05,-2.2,.05)),
    'L':dict(sh=(.64,-1.74,3.20),el=(1.00,-1.34,2.74),wr=(1.28,-1.78,3.64),tips=[(2.19,-1.85,1.43),(2.27,-1.0,.44),(2.4,-.37,0.),(1.54,-.4,.15)],hip=(.45,-1.20,2.02),kn=(.72,-1.45,1.28),hk=(.90,-.98,.80),ft=(1.05,-1.15,.16),toe=(1.2,-1.6,.05))}
@@ -41,7 +43,7 @@ for s,w in W.items():
 B={b[0]:k for k,b in enumerate(bones)}; m=len(bones)
 def poly(P,Q): return np.min([seg(P,Q[k],Q[k+1]) for k in range(len(Q)-1)],0)
 # seeds: flesh that surely belongs to one bone; everything between is solved as a smooth stretch over the surface
-rad={'hips':.42,'chest':.46,'neck1':.40,'neck2':.36,'neck3':.34,'head':.9}
+rad={'hips':.42,'chest':.46,'neck1':.42,'neck2':.38,'neck3':.36,'neck4':.34,'neck5':.34,'head':.9}
 dist=np.full((n,m),9.0)
 for k,(a,p,h,t) in enumerate(bones):
     r=rad.get(a, .30 if a.startswith('tail') else .20 if a[:5]=='wingA' else .15 if a[:5]=='wingB' else .055 if a.startswith('fin') else .20 if a.startswith('thigh') else .16)
@@ -72,7 +74,18 @@ R3={}; pos={}
 def put(a,d,sd0,sd1):                                        # rest frame -> goal frame
     k=B[a]; p=PA[k]; R3[a]=fr3(d,sd1)@fr3(T[k]-H[k],sd0).T; pos[a]=pos[p]+R3[p]@(H[k]-H[B[p]]) if p else np.array(H[k])
 X=np.array([1.,0,0])
-put('hips',(0,-1,.12),X,X); put('chest',(0,-1,.16),X,X); put('neck1',(0,-1,.42),X,X); put('neck2',(0,-1,.40),X,X); put('neck3',(0,-1,.12),X,X); put('head',(0,-1,-.16),X,X)
+# The neck is not bent at joints but along its whole length: every place on it has its own angle, and the skin round it turns with that place.
+from scipy.interpolate import PchipInterpolator as Pc
+def turn(a): c,s_=np.cos(a),np.sin(a); return np.stack([np.stack([c*0+1,c*0,c*0],-1),np.stack([c*0,c,-s_],-1),np.stack([c*0,s_,c],-1)],-2)
+Lk=np.r_[0,np.cumsum(np.linalg.norm(np.diff(NK,axis=0),axis=1))]; Lk/=Lk[-1]; mid=lambda q: np.stack([Pc(Lk,NK[:,a])(q) for a in range(3)],-1)
+def neck():
+    global TH,CN,SS
+    chest=np.arctan2(R3['chest'][2,1],R3['chest'][1,1]); D_=np.radians
+    TH=Pc([-.25,0,.2,.42,.64,.84,1,1.25],[chest,chest,D_(56),D_(58),D_(53),D_(36),D_(6),D_(6)]) if chest>0 else None; assert TH is not None,chest
+    g_=np.linspace(0,1,401); c0=mid(g_); st=np.diff(c0,axis=0); go=np.einsum('kab,kb->ka',turn(TH((g_[1:]+g_[:-1])/2)),st); base=pos['chest']+R3['chest']@(NK[0]-H[B['chest']]); CN=np.stack([Pc(g_,(base+np.r_[np.zeros((1,3)),np.cumsum(go,0)])[:,a])(g_) for a in range(3)],-1); SS=g_
+    for k in range(5): q=(Lk[k]+Lk[k+1])/2; R3[f'neck{k+1}']=turn(np.array(float(TH(q)))); pos[f'neck{k+1}']=np.array([np.interp(Lk[k],SS,CN[:,a]) for a in range(3)])
+    R3['head']=turn(np.array(float(TH(1.1)))); pos['head']=CN[-1].copy()
+put('hips',(0,-1,.12),X,X); put('chest',(0,-1,.16),X,X); neck()
 for k in range(8): put(f'tail{k+1}',(0,1,(-.10,-.12,-.10,-.06,0,.05,.08,.10)[k]),X if k<4 else (T[B[f'tail{k+1}']]-H[B[f'tail{k+1}']])@np.array([[0,-1,0],[1,0,0],[0,0,1]]),X)
 for s,sg in (('L',1),('R',-1)):
     w=W[s]; tr=np.array([-.0*sg,.75,-.65])
@@ -83,7 +96,18 @@ for s,sg in (('L',1),('R',-1)):
         out=np.array([sg,0,0.]); a0=T[B[f'fin{k}a{s}']]-H[B[f'fin{k}a{s}']]
         put(f'fin{k}a{s}',d,out+np.array([0,-.35*(k-1.5)*-1*0,0]),(0,0,1)); put(f'fin{k}b{s}',d2,out,(0,0,1))
     put('thigh'+s,(sg*.20,.80,-.45),X,X); put('shin'+s,(sg*.05,.96,.12),X,X); put('foot'+s,(sg*.03,.98,-.22),X,X); put('toes'+s,(0,.98,-.30),X,X)
+# where along the neck is every point? Close to the middle line it is measured; spikes take the place of the skin they grow from, the skull is the end
+KN=[B['chest']]+[B[f'neck{k+1}'] for k in range(5)]+[B['head']]; gq=np.linspace(0,1,201); cq=mid(gq); dq=np.linalg.norm(V[:,None,1:]-cq[None,:,1:],axis=2); s0=gq[dq.argmin(1)]; off=np.hypot(dq.min(1),V[:,0])
+skull=((V[:,1]<-2.16)&(V[:,2]>4.02))|((V[:,1]<-1.95)&(V[:,2]>4.62)); low=V[:,2]<3.22; col=(off<.345)&~skull&~low&(s0>.02)&(s0<.98); own=Y[:,KN].sum(1); far=own<.02
+val=np.where(skull,1.12,np.where(low|far,-.12,s0)); fx=np.where(skull|low|far|col)[0]; fr=np.setdiff1d(np.arange(n),fx); along=val.copy(); along[fr]=splu(Lp[fr][:,fr].tocsc()).solve(-(Lp[fr][:,fx]@val[fx]))
+for _ in range(14): along=np.where(skull|low,along,.35*along+.65*(avg@along))
+print('NECK',int(col.sum()),'measured',int(len(fr)),'solved; spread',np.percentile(along[col],[2,50,98]).round(2))
+at=np.array([-.12]+[(Lk[k]+Lk[k+1])/2 for k in range(5)]+[1.08]); Y[:,KN]=0
+for q in range(7): Y[:,KN[q]]=own*np.interp(along,at,np.eye(7)[q])
 Q=np.zeros_like(V); Yn=np.zeros_like(V)
-for k,a in enumerate(N_): Q+=Y[:,k:k+1]*((V-H[k])@R3[a].T+pos[a]); Yn+=Y[:,k:k+1]*(NV@R3[a].T)
+for k,a in enumerate(N_):
+    if k in KN: continue
+    Q+=Y[:,k:k+1]*((V-H[k])@R3[a].T+pos[a]); Yn+=Y[:,k:k+1]*(NV@R3[a].T)
+sc=np.clip(along,0,1); Rn=turn(TH(np.clip(along,-.2,1.2))); C1=np.stack([np.interp(sc,SS,CN[:,a]) for a in range(3)],-1); Q+=own[:,None]*(C1+np.einsum('kab,kb->ka',Rn,V-mid(sc))); Yn+=own[:,None]*np.einsum('kab,kb->ka',Rn,NV)
 H2=np.array([pos[a] for a in N_]); T2=np.array([pos[a]+R3[a]@(T[k]-H[k]) for k,a in enumerate(N_)])
 np.savez('fly.npz',Q=Q,H=H2,T=T2,Y=Y,names=np.array(N_),parents=np.array([p or '' for p in PA])); print('FLY',Q.min(0).round(2),Q.max(0).round(2))

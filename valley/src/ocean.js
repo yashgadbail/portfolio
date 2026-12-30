@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { U, HAZE_O, photo, material } from './look.js';
 import { blackHole, HOLE } from './blackhole.js';
+import { fenceMaterial, postGeometry } from './fence.js';
 import { clamp, lerp, smooth, rng } from './noise.js';
 
 export const ENTER = 335, LEAVE = 815;                               // metres along the road
@@ -32,10 +33,10 @@ export class Ocean {
     tStars.wrapS = THREE.RepeatWrapping; tStars.colorSpace = THREE.SRGBColorSpace; tStars.anisotropy = 4;
     // ---- sky
     this.gal0 = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.30, 2.62, 0.98, 'ZXY')));
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSunO: U.uSunO, tStars: { value: tStars }, uGal: { value: this.gal0 }, uSoft: { value: 0 }, uTime: U.uTime, ...blackHole(renderer, this.aim()) },
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(9000, 32, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSunO: U.uSunO, tStars: { value: tStars }, uGal: { value: this.gal0 }, uSoft: { value: 0 }, uMirror: { value: 0 }, uTime: U.uTime, ...blackHole(renderer, this.aim()) },
       vertexShader: 'varying vec3 vD; void main(){ vD = mat3(modelMatrix)*position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.999999; }',
-      fragmentShader: /* glsl */`varying vec3 vD; uniform float uSoft, uTime; ${NOISE} ${STARS} ${HAZE_O} ${HOLE}
-        void main(){ vec3 d = normalize(vD), from; vec4 bh = hole(d, uTime, from); vec3 c = stars(from)*bh.w+bh.rgb;
+      fragmentShader: /* glsl */`varying vec3 vD; uniform float uSoft, uMirror, uTime; ${NOISE} ${STARS} ${HAZE_O} ${HOLE}
+        void main(){ vec3 d = normalize(vD), from; vec4 bh = hole(d, uTime, from); vec3 st = stars(from); if (uMirror > 0.5) st = min(st*0.5, vec3(0.10)); vec3 c = st*bh.w+bh.rgb;
           { float g = length(d/max(dot(d,uHoleF),0.2)-uHoleF); c += vec3(1.0,0.56,0.28)*0.020*exp(-g*5.0)*smoothstep(0.066,0.20,g)*step(0.0,dot(d,uHoleF)); } vec2 hz = normalize(d.xz);
           float cl = smoothstep(0.42,0.86, fb(hz*4.2+vec2(d.y*3.0+uTime*0.003, d.y*24.0))*0.55+fb(hz*9.0+vec2(4.0, d.y*40.0))*0.5)*exp(-pow((d.y-0.07)*15.0,2.0)); c = mix(c, hazeO(d)*1.6+vec3(0.006,0.010,0.018), cl*0.85);
           c = mix(c, hazeO(d), clamp(exp(-max(d.y,0.0)*17.0)*0.97+0.02, 0.0, 1.0)); if (d.y < 0.0) c = hazeO(vec3(d.x,0.0,d.z)); if (uSoft > 0.5) c = min(c, vec3(9.0)); gl_FragColor = vec4(c,1.0); }` }));
@@ -103,7 +104,7 @@ export class Ocean {
     if (M.rover) put(own(M.rover), 424, 6.4, -0.02, 2.5, 1.0); if (M.satellite) put(own(M.satellite), 585, 11, -1.1, 0.4, 1.0, [0.55, 0.62]);
     if (M.rocket) this.rocket = put(own(M.rocket), 660, -150, 0, 0, 1.0);
     // the same lanterns as at home, standing in the water: the way through every world
-    if (M.props) { let lamp; M.props.traverse((x) => { if (x.name === 'lamp') lamp = x; }); if (lamp) for (let s = ENTER - 9; s < LEAVE + 60; s += 37) { const o = lamp.clone(true); o.traverse((m) => { if (m.isMesh) m.material = material(m.material.name, true, { wood: 1.1, stone: 1.6 }); }); const side = Math.round(s / 37) % 2 ? 3.4 : -3.4; put(o, s, side, -0.18, side > 0 ? Math.PI / 2 : -Math.PI / 2, 1); } }
+    if (M.props) { let lamp, post; M.props.traverse((x) => { if (x.name === 'lamp') lamp = x; }); if (lamp) for (let s = ENTER - 9; s < LEAVE + 60; s += 37) { const o = lamp.clone(true); let wood; o.traverse((m) => { if (m.isMesh) { if (m.material.name === 'wood') wood = m; else m.material = material(m.material.name, true, { wood: 1.1, stone: 1.6 }); } }); if (wood) { const q = new THREE.InstancedMesh((post ??= [postGeometry(), fenceMaterial()])[0], post[1], 1); q.setMatrixAt(0, new THREE.Matrix4()); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; wood.parent.add(q); wood.removeFromParent(); } const side = Math.round(s / 37) % 2 ? 3.4 : -3.4; put(o, s, side, -0.18, side > 0 ? Math.PI / 2 : -Math.PI / 2, 1); } }
     if (M.manta) { this.rays = [0, 1, 2, 3].map((i) => { const o = clone(M.manta); o.traverse((m) => { if (m.isMesh) { m.material = photo(m.material); m.frustumCulled = false; m.castShadow = true; m.layers.enable(1); } }); const mix = new THREE.AnimationMixer(o), c = M.manta.animations.find((a) => /swim/i.test(a.name)) ?? M.manta.animations[0]; if (c) { const p = mix.clipAction(c); p.play(); p.time = i * 0.7; } this.root.add(o); return { o, mix, i }; }); }
     this.lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight(new THREE.Color(1.0, 0.60, 0.26), 9, 16, 1.8); this.root.add(l); return l; });
   }
@@ -127,7 +128,7 @@ export class Ocean {
     const m = new THREE.Matrix4().makeScale(1, -1, 1).premultiply(new THREE.Matrix4().makeTranslation(0, 2 * W, 0)); c.matrixWorld.multiplyMatrices(m, cam.matrixWorld).multiply(new THREE.Matrix4().makeScale(1, -1, 1)); c.matrix.copy(c.matrixWorld); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.position.set(p.x, 2 * W - p.y, p.z);
     this.mat4.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -W + 0.01).applyMatrix4(c.matrixWorldInverse), q4 = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), pr = c.projectionMatrix, e = pr.elements, q = new THREE.Vector4((Math.sign(q4.x) + e[8]) / e[0], (Math.sign(q4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); q4.multiplyScalar(2 / q4.dot(q)); e[2] = q4.x; e[6] = q4.y; e[10] = q4.z + 1; e[14] = q4.w; c.projectionMatrixInverse.copy(pr).invert();
-    const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; this.sea.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, c); renderer.setRenderTarget(old); this.sea.visible = true; renderer.shadowMap.autoUpdate = sh;
+    const old = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; const mir = this.sky.material.uniforms.uMirror; this.sea.visible = false; mir.value = 1; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, c); renderer.setRenderTarget(old); this.sea.visible = true; mir.value = 0; renderer.shadowMap.autoUpdate = sh;
   }
 }
 /** a model's own material, taken over with its glow and its windows */

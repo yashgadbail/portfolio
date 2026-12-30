@@ -1,4 +1,6 @@
 // Things that make a noise once. The game calls them by name; whoever asks for a name that is not here hears nothing.
+import { cues as wolf } from './sound-wolf.js';
+import { cues as water } from './sound-water.js';
 const rnd = (a, b) => a + Math.random() * (b - a), hz = (n) => 440 * 2 ** ((n - 69) / 12);
 /** something that happens at a place: quieter, duller and further to one side the further away it is */
 const there = (S, name, o, v, ref, p = {}) => { const [k, pan, d] = S.spot(o, ref); S.play(name, { v: v * k * (o.gain ?? 1), pan, top: Math.min(p.top ?? 9000, 700 + 9000 * Math.exp(-d / 48)), rate: rnd(0.975, 1.03), ...p.how }); return [k, pan]; };
@@ -10,6 +12,8 @@ export const CUES = {
   reel(S, o, t) { S.play('latch', { v: 0.36, top: 5200 }); const [, ch] = S.score.chord; [ch[0] + 12, ch[2] + 12, ch[1] + 24].forEach((n, i) => S.score.felt(n, t + 0.24 + i * 0.15, 0.115 - i * 0.012, 3.6)); },
   bell(S, o, t) { for (const dt of [0, 0.16]) for (const [m, v, l] of [[1, 0.07, 1.5], [2.71, 0.045, 0.9], [5.15, 0.02, 0.45], [1.006, 0.05, 1.4]]) S.tone(2140 * m, t + dt, l, v * (dt ? 1 : 0.7), S.near, { attack: 0.002 }); },
   shutter(S, o) { S.play('shutter', { v: 0.36 * (o.gain ?? 1), top: 6500 }); },
+  /** another world breaks through for a few pictures: a splice, and two torn notes of the chord that is just sounding */
+  glitch(S, o, t) { const n = o.n ?? 0; S.play('splice', { v: 0.20 + 0.05 * n, top: 3600, rate: 1.45 - 0.2 * n, pan: n % 2 ? 0.3 : -0.3 }); const ch = S.score.chord?.[1] ?? [62, 69, 74]; [ch[0], ch[2] ?? ch[0] + 7].forEach((m, i) => S.tone(hz(m + 12), t + i * 0.055, 0.05 + 0.03 * n, 0.045 + 0.012 * n, S.near, { attack: 0.003, pan: i ? 0.4 : -0.4 })); },
   // ---------- desert
   scan(S, o, t) { const [, pan] = S.spot(o, 12); S.puff(t, 1.05, 0.13, 520, 1700, S.near, pan * 0.6, 1.6); for (const [b, n, v] of [[0, 62, 0.080], [0.18, 69, 0.066], [0.95, 74, 0.080]]) { S.tone(hz(n), t + b, 0.55, v, S.near, { attack: 0.02, pan: pan * 0.6 }); S.tone(hz(n) * 2, t + b, 0.3, v * 0.2, S.near, { attack: 0.02, pan: pan * 0.6 }); } },
   // ---------- jungle
@@ -35,6 +39,7 @@ export const CUES = {
   /** a new picture on the screen; or, when he jumps along the map, the film of the ride itself catches and runs on */
   cut(S) { if (S.g?.cross?.cut) S.play('stutter', { v: 0.42, top: 3400, rate: 1 }); else S.play('splice', { v: 0.42, top: 3000 }); },
 };
+Object.assign(CUES, wolf, water);
 /** these only leave a note about how things stand, so they count even while the sound is off */
 export const NOTES = {
   projector(S, o) { const L = S.sides.projector; if (o.x !== undefined) L.o = { x: o.x, y: o.y, z: o.z }; L.until = o.on ? Infinity : 0; },

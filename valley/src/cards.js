@@ -1,4 +1,4 @@
-// The cards by the road. Each one is an object from the world it stands in: a seed packet, an instrument, a page of a logbook, a specimen tag, a stamped plate, a neon sign, a cinema ticket.
+// The cards by the road. Each one is an object from the world it stands in: a seed packet, an instrument, a page of a logbook, a specimen tag, a stamped plate, a neon sign, the edge of the moon, a cinema ticket.
 // All of them are the same size, sit in the same place and carry the same four things: what kind it is, its name, one sentence, one link.
 import './cards.css';
 const f = (n) => +n.toFixed(1), rnd = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -33,7 +33,7 @@ const rosette = () => {
 };
 /** the edge of a page somebody tore out: down the right side and along the bottom */
 const torn = (() => { const r = rnd(4711), P = ['0 0']; for (let x = 0; x <= 100; x += 4) P.push(`${x}% ${f(r() * 1.4)}px`); for (let y = 3; y < 97; y += 3.2) P.push(`calc(100% - ${f(r() * 5 + (r() > 0.84 ? 6 : 0))}px) ${f(y)}%`); for (let x = 100; x >= 0; x -= 2.6) P.push(`${f(x)}% calc(100% - ${f(r() * 6 + (r() > 0.86 ? 8 : 0))}px)`); P.push('0 100%'); return `polygon(${P.join(',')})`; })();
-const ART = { kite, rosette, seed: sunflower, gauge: swell, page: () => '', tag: () => svg(70, 60, '<path d="M23 27C2 18-6 2 14-14M23 27C6 26-12 14-4-12" fill="none" stroke="#efe6cc" stroke-width="2.2"/>', 'string') + fern(), plate: () => '<i></i><i></i><i></i><i></i>', neon: () => '<i></i>', ticket: () => '<i></i>' };
+const ART = { kite, rosette, seed: sunflower, gauge: swell, page: () => '', tag: () => svg(70, 60, '<path d="M23 27C2 18-6 2 14-14M23 27C6 26-12 14-4-12" fill="none" stroke="#efe6cc" stroke-width="2.2"/>', 'string') + fern(), plate: () => '<i></i><i></i><i></i><i></i>', neon: () => '<i></i>', night: () => `<img class="art" alt="" src="${import.meta.env.BASE_URL}tex/moon.webp">`, ticket: () => '<i></i>' };
 export const out = (url) => (url.startsWith('http') ? ` href="${url}" target="_blank" rel="noopener"` : ` href="${url}"`);
 /** fills the one card element of the page */
 export function show(box, c) {

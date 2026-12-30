@@ -51,9 +51,9 @@ float gust(vec2 p){                                                  // bands of
 
 const ROUGH = ['path', 'ground', 'cliff', 'wood', 'bark'];                  // surfaces whose shine was photographed too
 const loader = new THREE.TextureLoader();
-const cache = new Map();
+const cache = new Map(), kin = new Map();                                  // the scans, and their copies with another tile size
 export async function loadTextures(tick, small) {
-  const names = ['stone', 'roof', 'slate', 'clay', 'wood', 'leather', 'bark', 'cliff', 'ground', 'path', 'scan'];
+  const names = ['stone', 'roof', 'slate', 'clay', 'wood', 'leather', 'bark', 'cliff', 'ground', 'path', 'scan', 'fence'];
   await Promise.all([...names.map((n) => [n, true]), ...names.map((n) => [n + '_n', false]), ...ROUGH.map((n) => [n + '_r', false]), ['sky', true], ['twig', true]].map(async ([n, srgb]) => {
     const t = await loader.loadAsync(`tex/${n}${small && n === 'sky' ? '_s' : ''}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 12; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false;
@@ -74,11 +74,19 @@ export async function upload(renderer, list) {
 export async function moreTextures(names) {
   await Promise.all(names.filter((n) => !cache.has(n)).map(async (n) => { const t = await loader.loadAsync(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 12; t.colorSpace = /_[nr]$/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.flipY = false; cache.set(n, t); }));
 }
+/** the closest surfaces again in full size, for strong graphics cards: each one is swapped between two pictures, while the ride goes on */
+export async function finer(renderer, names, still) {
+  for (const n of names) for (const s of ['', '_n']) {
+    const t = cache.get(n + s); if (!t) continue; let bmp; try { const r = await fetch(`tex/fine/${n + s}.webp`); if (!r.ok) continue; bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { continue; }
+    while (still && !still()) await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => requestAnimationFrame(r)); const all = [t, ...(kin.get(n + s) ?? [])]; for (const x of all) x.dispose(); t.source.data = bmp; t.source.needsUpdate = true; for (const x of all) { x.needsUpdate = true; renderer.initTexture(x); }
+  }
+}
 /** a loaded scan; `size` is how many metres one tile covers when the model's coordinates are in metres */
 export function tex(name, size = 1) {
   const t = cache.get(name); if (!t) throw new Error('texture not loaded: ' + name);
   if (size === 1) return t;
-  const c = t.clone(); c.repeat.set(1 / size, 1 / size); c.needsUpdate = true; return c;
+  const c = t.clone(); c.repeat.set(1 / size, 1 / size); c.needsUpdate = true; (kin.get(name) ?? kin.set(name, []).get(name)).push(c); return c;
 }
 
 /** patches a built-in material. o: vertexPars, transform, normal, fragPars, color, normalMap, rough, glow, trans (light through leaves) */

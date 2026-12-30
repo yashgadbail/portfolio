@@ -13,8 +13,11 @@ vec3 turnY(vec3 v, float a){ float c = cos(a), s = sin(a); return vec3(c*v.x+s*v
 const dark = (name, sway, pars, cut) => { const m = paint(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, ...(cut ? { map: cut, alphaTest: 0.38 } : {}) }), { key: name + 'd' + !!cut, vertexPars: (sway.includes('color') ? 'attribute vec4 color;\n' : '') + PLACE + pars, transform: sway }); if (cut) { const f = m.onBeforeCompile; m.onBeforeCompile = (s) => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n if (vMapUv.x < -1.0) diffuseColor.a = 1.0;'); }; } return m; };
 
 export class Scatter {
+  /** more room in every buffer, for machines that show plants further out */
+  static room = 1;
   /** lods: [{ geo, mat, far, keep, grow, shadow }] nearest first; fill(rand, x0, z0, size, push(x,y,z,size,turn,a,b)) */
   constructor(scene, { name, cell = 12, lods, fill, sway, normal, extraPars = '', seed = 1, bound = 3, reflect = false, shade = [], soft = null, sun = null }) {
+    if (Scatter.room !== 1) for (const L of [...lods, ...shade]) L.max = Math.ceil(L.max * Scatter.room);
     Object.assign(this, { cell, lods, fill, seed, bound, name, soft, light: sun });
     this.cells = new Map(); this.reach = lods.at(-1).far;
     this.meshes = lods.map((l) => {
@@ -50,14 +53,20 @@ export class Scatter {
     c = { a: Float32Array.from(list), n: list.length / 7, x: (i + 0.5) * this.cell, z: (j + 0.5) * this.cell, y: (lo + hi) / 2, r: Math.hypot(this.cell * 0.71, (hi - lo) / 2) + this.bound };
     this.cells.set(k, c); return c;
   }
+  /** lets things grow around a place he will come to; stops when the time is up. True when all is there */
+  ahead(x, z, until) {
+    const c = this.cell, R = this.reach + 34, i1 = Math.floor((x + R) / c), j1 = Math.floor((z + R) / c), j0 = Math.floor((z - R) / c);
+    for (let i = Math.floor((x - R) / c); i <= i1; i++) for (let j = j0; j <= j1; j++) { if (this.cells.has(i * 4096 + j) || Math.hypot((i + 0.5) * c - x, (j + 0.5) * c - z) > R + c) continue; this.get(i, j); if (performance.now() > until) return false; }
+    return true;
+  }
   /** fills the buffers for this view; plants just outside the picture still cast their shadows into it */
   update(cam, frustum, q = 1) {
     const { cell, lods, meshes } = this, px = cam.position.x, pz = cam.position.z, R = this.reach, i0 = Math.floor((px - R) / cell), i1 = Math.floor((px + R) / cell), j0 = Math.floor((pz - R) / cell), j1 = Math.floor((pz + R) / cell);
     const near = [], A = meshes.map((m) => m.geometry.attributes.iA.array), B = meshes.map((m) => m.geometry.attributes.iB.array), n = meshes.map(() => 0), extra = meshes.map(() => []);
-    this.made = 0;
+    this.made = 0; const many = this.warm ? 1e9 : this.lots ? 420 : 24;                                                    // `lots`: he has just been set down somewhere else
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const cx = (i + 0.5) * cell, cz = (j + 0.5) * cell, d = Math.hypot(cx - px, cz - pz); if (d > R + cell) continue;
-      const known = this.cells.has(i * 4096 + j); if (!known && this.made > (this.warm ? 1e9 : 24)) continue; if (!known) this.made++;
+      const known = this.cells.has(i * 4096 + j); if (!known && this.made > many) continue; if (!known) this.made++;
       const c = this.get(i, j); if (!c.n) continue;
       this.sphere.center.set(cx, c.y, cz); this.sphere.radius = c.r;
       const seen = frustum.intersectsSphere(this.sphere) && !(d > 45 && hidden(cx, cz, cell * 0.71 + this.bound * 0.5, c.y + c.r));

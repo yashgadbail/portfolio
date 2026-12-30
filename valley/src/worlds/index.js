@@ -23,12 +23,21 @@ export async function ready(g, scene) {
   const L = []; scene.traverse((m) => { if (m.isMesh && m.layers.test(MIRROR.layers)) L.push(m); }); for (const m of L) r.compile(m, MIRROR, scene);
   for (const k in R) R[k].g.visible = seen[k]; home?.add(root); r.setRenderTarget(was); while (!r.info.programs.every((p) => p.isReady())) await new Promise((q) => setTimeout(q, 15));
 }
+/** draws every part of a world once, unseen, a few at a time: the driver finishes a shader only when something is really drawn with it. The rider comes along, on every vehicle, with the hover bike's lamp lit and dark.
+ * `shade`: their shadows too (not for the world he is riding in, whose shadows are on the screen) */
+export async function taste(g, scene, shade = true, lamps = [0, 1]) {
+  const r = g.renderer, rt = tiny(g), root = g.rider.root, R = g.rider.rides, W = [], M = []; scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine) W.push(m); }); root.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine) M.push(m); });
+  const L = [...new Set([...W, ...M])]; let last = performance.now();
+  for (const lamp of lamps) for (let i = 0; i < L.length;) {
+    const home = root.parent, was = L.map((m) => m.visible), rides = Object.keys(R).map((k) => R[k].g.visible), auto = r.shadowMap.autoUpdate, reel = g.quest?.model, seen = reel?.visible; for (const m of L) m.visible = false; const shut = []; for (const o of [scene, root]) o.traverse((m) => { if (!m.visible && !m.isMesh && !m.isPoints && !m.isLine && !m.isLight) { shut.push(m); m.visible = true; } });
+    if (home !== scene) scene.add(root); if (reel) reel.visible = true; for (const k in R) R[k].g.visible = !!lamp || k !== 'hover'; r.shadowMap.autoUpdate = shade; r.setRenderTarget(rt); const until = performance.now() + 7;
+    while (i < L.length && performance.now() < until) { const c = L.slice(i, i + 4), f = c.map((m) => [m.frustumCulled, m.castShadow]); i += 4; for (const m of c) { m.visible = true; m.frustumCulled = false; if (m.isSkinnedMesh) m.castShadow = true; } r.render(scene, g.camera); c.forEach((m, j) => { m.visible = false; m.frustumCulled = f[j][0]; m.castShadow = f[j][1]; }); }
+    r.setRenderTarget(null); r.shadowMap.autoUpdate = auto; for (const m of shut) m.visible = false; L.forEach((m, j) => { m.visible = was[j]; }); Object.keys(R).forEach((k, j) => { R[k].g.visible = rides[j]; }); if (reel) reel.visible = seen; if (home !== scene) { if (home) home.add(root); else scene.remove(root); } await frame();
+  }
+}
 /** everything the graphics card has to learn about a world, in small bites, so that the ride does not stutter */
 export async function settle(g, w, done) {
   const r = g.renderer; if (!done) { if (!/nopack/.test(location.search)) pack(w.scene); if (g.level > 2) await thin(w.scene); } await breathe(); const T = new Set(); w.scene.traverse((m) => { for (const k of [m.material ?? []].flat()) { for (const n in k) if (k[n]?.isTexture) T.add(k[n]); for (const n in k.uniforms ?? {}) if (k.uniforms[n].value?.isTexture) T.add(k.uniforms[n].value); } });
   await upload(r, [...T]);
-  await ready(g, w.scene);
-  const rt = tiny(g), L = []; w.scene.traverse((m) => { if (m.isMesh || m.isPoints || m.isLine) L.push([m, m.frustumCulled, m.visible]); }); for (const l of L) l[0].visible = false; const shade = r.shadowMap.enabled;
-  for (let i = 0; i < L.length; i += 10) { const c = L.slice(i, i + 10); for (const l of c) { l[0].visible = true; l[0].frustumCulled = false; } r.shadowMap.autoUpdate = false; r.setRenderTarget(rt); r.render(w.scene, g.camera); r.setRenderTarget(null); r.shadowMap.autoUpdate = true; for (const l of c) { l[0].visible = false; l[0].frustumCulled = l[1]; } await frame(); }
-  for (const l of L) l[0].visible = l[2]; r.shadowMap.enabled = shade; if (g.cross) g.cross.views[g.cross.here].begin();
+  await ready(g, w.scene); await taste(g, w.scene, true, done ? [0] : [0, 1]); if (!done && g.cross) g.cross.views[g.cross.here].begin();
 }

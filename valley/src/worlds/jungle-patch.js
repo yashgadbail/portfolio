@@ -4,7 +4,7 @@ const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler()
 export class Patch {
   /** list: [x, y, z, size, turn, tiltX, tiltZ, tall]; near and far in metres from the eye; pad: how far a shadow may reach into the picture */
   constructor(w, parts, list, { name = '', near = 0, far = 100, cast = false, pad = 0 } = {}) {
-    const n = (this.n = list.length); this.near = near; this.far = far; this.beat = turn++ % 3; this.meshes = []; this.count = -1; if (!n) return;
+    const n = (this.n = list.length); this.name = name; this.near = near; this.far = far; this.beat = turn++ % 3; this.meshes = []; this.count = -1; if (!n) return;
     this.S = new Float32Array(n * 16); this.C = new Float32Array(n * 4); let R = 0; const c = new THREE.Vector3(); for (const { geo } of parts) { if (!geo.boundingSphere) geo.computeBoundingSphere(); const b = geo.boundingSphere; if (b.radius > R) { R = b.radius + Math.hypot(b.center.x, b.center.z); c.copy(b.center); } }
     list.forEach((a, i) => { const t = a[7] ?? 1; M.compose(q.set(a[0], a[1], a[2]), Q.setFromEuler(E.set(a[5] ?? 0, a[4] ?? 0, a[6] ?? 0, 'YXZ')), K.set(a[3], a[3] * t, a[3])).toArray(this.S, i * 16); this.C.set([a[0], a[1] + c.y * a[3] * t, a[2], R * a[3] * Math.max(1, t) + pad], i * 4); });
     for (const { geo, mat } of parts) { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = true; m.name = name; m.count = 0; w.root.add(m); this.meshes.push(m); }

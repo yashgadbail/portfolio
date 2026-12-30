@@ -9,8 +9,8 @@ float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 vec3 meadow(vec2 p){                                                  // the green of this spot; ground and grass blades share it
   float a = vn(p*0.021), b = vn(p*0.13+7.0), c = vn(p*0.9+3.0);
-  vec3 g = mix(vec3(0.082,0.128,0.030), vec3(0.190,0.215,0.062), a);
-  g = mix(g, vec3(0.300,0.250,0.105), smoothstep(0.62,0.95,b)*0.55);
+  vec3 g = mix(vec3(0.070,0.132,0.026), vec3(0.158,0.222,0.050), a);
+  g = mix(g, vec3(0.270,0.255,0.095), smoothstep(0.66,0.97,b)*0.45);
   return g*(0.82+0.36*c);
 }`;
 
@@ -40,6 +40,8 @@ export function buildGround(scene, trees) {
         vec3 g = meadow(vW.xz), e = texture2D(tGround, vW.xz*0.31).rgb, e2 = texture2D(tGround, vW.xz*0.047).rgb;
         float lum = dot(e, vec3(0.333)), lum2 = dot(e2, vec3(0.333));
         vec3 grass = g*(0.55+2.6*lum)*(0.75+1.5*lum2)*0.92;
+        float bush = smoothstep(0.56,0.74, vn(vW.xz*0.17+3.0)*0.55+vn(vW.xz*0.61)*0.45), herb = vn(vW.xz*0.38+11.0)*vn(vW.xz*1.27);          // from far away: bushes, herbs, paler dry grass
+        grass *= mix(1.0, mix(1.16, 0.46, bush)*(0.78+0.75*herb), smoothstep(45.0,150.0,far));
         vec3 soil = mix(e*vec3(1.05,0.80,0.52), vec3(0.20,0.125,0.065), 0.35);
         float in_ = mk.r;                                              // sunflower field: soil close by, a sea of gold from far away
         float row = vn(vW.xz*0.55)*0.6+vn(vW.xz*1.7)*0.4;

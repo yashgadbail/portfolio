@@ -71,3 +71,4 @@ html, body { overscroll-behavior: none; }
 @media (max-width: 520px) { .how > div { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { #ui *, #ui::before, #ui::after { transition: none !important; animation: none !important; } }
 @media (forced-colors: active) { .sheet, .face, #ui button { border: 1px solid; } }
+#ui.dry :is(.title, .nav, .quest, .goal, .act, .keys, .line, .ticket) { opacity: .004 !important; visibility: visible !important; display: block !important; animation: none !important; transition: none !important; pointer-events: none !important; }

@@ -6,6 +6,7 @@ import { Scatter } from './scatter.js';
 import { TINT } from './ground.js';
 import { material, tex, SUN } from './look.js';
 import { FENCES } from './ways.js';
+import { fenceGeometry, fenceMaterial, postGeometry } from './fence.js';
 import { at, crop, height, lakeD, roadDist, slopeAt, STEPS, MILLS, HALF } from './land.js';
 import { rng, vnoise, smooth, clamp } from './noise.js';
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -78,6 +79,12 @@ export class Flora {
       lods: [{ geo: clump(30, 3, 0.34, 0.013, 1), mat: gm(), far: 13, keep: 1, max: 6000, trans: 0.6, ...gc }, { geo: clump(14, 2, 0.36, 0.024, 2), mat: gm(), far: 38, keep: 0.8, grow: 1.05, max: 22000, trans: 0.6, ...gc }, { geo: clump(8, 1, 0.55, 0.075, 3), mat: gm(), far: 105, keep: 0.30, grow: 1.25, max: 40000, trans: 0.5, ...gc }],
       fill: (R, x0, z0, c, push) => { const n = 190; for (let i = 0; i < n; i++) { const x = x0 + R() * c, z = z0 + R() * c, d = roadDist(x, z); if (d < 1.75 + R() * 0.5) continue; const k = crop(x, z); if (k.h < 0.35 || k.sl > 0.85) continue; const inside = Math.max(k.sun, k.lavender * 0.9) * smooth(4.5, 7, k.d); if (R() < inside * 0.72) continue; const verge = Math.exp(-((d - 3.1) ** 2) / 1.4); push(x, k.h - 0.03, z, 0.26 + 0.20 * R() + 0.16 * verge + 0.12 * smooth(-0.1, 0.5, vnoise(x * 0.09, z * 0.09)) - inside * 0.08, R() * 6.28, R()); } },
     });
+    // ---- turf: short, thick grass between the tall blades, so that close by the ground is never bare
+    S.turf = new Scatter(scene, {
+      name: 'turf', cell: 4, seed: 14, bound: 0.8, extraPars: 'varying vec2 vW2; varying vec3 vT;', sway: blade, normal: 'objectNormal = normalize(mix(turnY(objectNormal, iB.x), vec3(0.0,1.0,0.0), 0.70));',
+      lods: [{ geo: clump(34, 2, 1.55, 0.060, 5), mat: gm(), far: 8, keep: 1, max: 3000, trans: 0.6, ...gc }, { geo: clump(20, 1, 1.65, 0.105, 6), mat: gm(), far: 20, keep: 1, max: 9000, trans: 0.6, ...gc }, { geo: clump(11, 1, 1.9, 0.21, 7), mat: gm(), far: 44, keep: 0.62, grow: 1.12, max: 18000, trans: 0.5, ...gc }],
+      fill: (R, x0, z0, c, push) => { for (let i = 0; i < 170; i++) { const x = x0 + R() * c, z = z0 + R() * c, d = roadDist(x, z); if (d < 1.42 + R() * 0.55) continue; const k = crop(x, z); if (k.h < 0.4 || k.sl > 0.8) continue; const inside = Math.max(k.sun, k.lavender) * smooth(3.4, 5, k.d); if (R() < inside * 0.8) continue; push(x, k.h - 0.012, z, (0.085 + 0.075 * R()) * (0.7 + 0.3 * smooth(1.4, 2.4, d)), R() * 6.28, R() * 0.7); } },
+    });
     // ---- wild flowers in loose drifts along the verges and over the meadows
     const wildSway = `{ float g = gust(iA.xz), t = position.y*2.2; vec3 q = turnY(position*iA.w, iB.x); q.xz += uWind.xz*t*(0.07*g+0.02*sin(uTime*3.7+iB.y*6.283)); { float tr = trail(iA.xz); if (tr > 0.004){ float an = iB.y*6.283; q.xz += vec2(cos(an), sin(an))*max(q.y,0.0)*0.62*tr; q.y *= 1.0-0.70*tr; } } transformed = q + iA.xyz; }`;
     const wm = () => std({ vertexColors: true, roughness: 0.6 });
@@ -92,7 +99,7 @@ export class Flora {
     const lists = {}; for (const t of trees) (lists[t.kind] ??= []).push(t);
     const treeSway = `{ float g = gust(iA.xz), h = position.y*0.1, ph = dot(position, vec3(3.1,2.3,4.7))+iB.y*9.0; vec3 q = position; q += vec3(sin(uTime*2.3+ph), sin(uTime*1.9+ph*1.3)*0.6, cos(uTime*2.1+ph))*0.018*g*smoothstep(1.0,4.0,length(position.xz)+position.y*0.3); q = turnY(q*iA.w, iB.x); q.xz += uWind.xz*h*h*0.16*g; transformed = q + iA.xyz; }`;
     for (const kind of ['oak', 'blossom', 'poplar']) {
-      const L = [0, 1, 2].map((i) => one(M[kind], `${kind}_${i}`)); L.push(sparse(L[2], 4, 1.95), sparse(L[2], 9, 2.85)); const cell = 40, by = new Map();
+      const L = [0, 1, 2].map((i) => tidy(one(M[kind], `${kind}_${i}`))); L.push(sparse(L[2], 4, 1.95), sparse(L[2], 9, 2.85)); const cell = 40, by = new Map();
       for (const t of lists[kind] ?? []) { const k = Math.floor(t.x / cell) + ',' + Math.floor(t.z / cell); (by.get(k) ?? by.set(k, []).get(k)).push(t); }
       const mats = (l) => l.names.map((n) => { const m = n === 'bark' ? new THREE.MeshStandardMaterial({ map: tex('bark', 1.4), normalMap: tex('bark_n', 1.4), roughnessMap: tex('bark_r', 1.4), roughness: 1, vertexColors: true }) : std({ vertexColors: true, roughness: 0.7, map: tex('twig'), alphaTest: 0.42, alphaToCoverage: true }); m.userData = { key: n, trans: n === 'leaf' ? 0.85 : 0, color: n === 'leaf' ? `{ vec2 px = fwidth(vMapUv)*1024.0; diffuseColor.a *= 1.0 + 0.30*clamp(log2(max(max(px.x, px.y), 1.0)), 0.0, 4.0); } diffuseColor.rgb *= 2.4*${kind === 'blossom' ? 'vec3(1.25,1.15,1.2)' : 'vec3(1.32,1.18,1.20)'};` : '' }; return m; });
       S[kind] = new Scatter(scene, { name: kind, cell, seed: 1, bound: 13, sway: treeSway, reflect: true, lods: L.map((l, i) => ({ geo: l.geo, mat: mats(l), far: [kind === 'poplar' ? 30 : 17, 110, 230, 400, 900][i], mirror: i > 2, keep: 1, max: [60, 260, 700, 1200, 1600][i] })), shade: [{ geo: wooden(L[1]), cut: tex('twig'), far: 45, keep: 1, max: 60 }, { geo: wooden(L[2]), cut: tex('twig'), far: 170, keep: 1, max: 260 }], fill: (R, x0, z0, c, push) => { for (const t of by.get(Math.round(x0 / cell) + ',' + Math.round(z0 / cell)) ?? []) push(t.x, t.y, t.z, t.s, t.turn); } });
@@ -104,9 +111,9 @@ export class Flora {
     this.stones = []; const loose = (geo, mat, list) => { const m = fixed(geo, mat, list); m.frustumCulled = false; const o = { m, all: m.instanceMatrix.array.slice(), n: list.length, seen: 0, near: 0 }; m.onBeforeRender = () => { m.count = o.seen; }; m.onBeforeShadow = () => { m.count = o.near; }; this.stones.push(o); };
     stones.forEach((l, i) => { const near = one(M.rocks, `rock${i}_1`), big = one(M.rocks, `rock${i}_0`); loose(near.geo, material('scan', false), l.filter((p) => p[3] < 0.34)); const b = l.filter((p) => p[3] >= 0.34); if (b.length) loose(big.geo, material('scan', false), b); });
     const rails = []; for (const [a, b, side] of FENCES) for (let s = a; s < b; ) { at(s, side, v); const x = v.x, z = v.z, y = height(x, z); let e = s + 2.2; for (let n = 0; n < 30; n++) { at(e, side, v); if (Math.hypot(v.x - x, v.z - z) >= 2.56) break; e += 0.04; } rails.push([x, y, z, 1, Math.atan2(-(v.z - z), v.x - x), 0, Math.atan2(height(v.x, v.z) - y, 2.56)]); s = e; }
-    const fg = one(M.props, 'fence'), lg = one(M.props, 'lamp'), mt = (l) => l.names.map((n) => material(n, true, { wood: 1.1, stone: 1.6 }));
-    const fm = new THREE.InstancedMesh(fg.geo, mt(fg), rails.length), m4 = new THREE.Matrix4(), sh = new THREE.Matrix4(); rails.forEach((r, i) => { m4.makeRotationY(r[4]).setPosition(r[0], r[1], r[2]); sh.identity(); sh.elements[1] = Math.tan(r[6]); fm.setMatrixAt(i, m4.multiply(sh)); }); fm.castShadow = fm.receiveShadow = true; fm.frustumCulled = false; scene.add(fm); this.rails = { m: fm, all: fm.instanceMatrix.array.slice(), n: rails.length, seen: 0, near: 0 }; fm.onBeforeRender = () => { fm.count = this.rails.seen; }; fm.onBeforeShadow = () => { fm.count = this.rails.near; };
-    const posts = []; for (let s = 52; s < STEPS; s += 74) { const side = (Math.round(s / 74) % 2 ? 1 : -1) * 2.75; at(s, side, v); posts.push([v.x, height(v.x, v.z), v.z, 1, v.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]); } fixed(lg.geo, mt(lg), posts); this.posts = posts;
+    const lg = one(M.props, 'lamp'), mt = (l) => l.names.map((n) => material(n, true, { wood: 1.1, stone: 1.6 }));
+    const fm = new THREE.InstancedMesh(fenceGeometry(), fenceMaterial(), rails.length), m4 = new THREE.Matrix4(), sh = new THREE.Matrix4(); rails.forEach((r, i) => { m4.makeRotationY(r[4]).setPosition(r[0], r[1], r[2]); sh.identity(); sh.elements[1] = Math.tan(r[6]); fm.setMatrixAt(i, m4.multiply(sh)); }); fm.castShadow = fm.receiveShadow = true; fm.frustumCulled = false; scene.add(fm); this.rails = { m: fm, all: fm.instanceMatrix.array.slice(), n: rails.length, seen: 0, near: 0 }; fm.onBeforeRender = () => { fm.count = this.rails.seen; }; fm.onBeforeShadow = () => { fm.count = this.rails.near; };
+    const posts = []; for (let s = 52; s < STEPS; s += 74) { const side = (Math.round(s / 74) % 2 ? 1 : -1) * 2.75; at(s, side, v); posts.push([v.x, height(v.x, v.z), v.z, 1, v.heading + (side > 0 ? Math.PI / 2 : -Math.PI / 2)]); } { const g = lg.geo, I = [], o = g.clone(); o.clearGroups(); g.groups.forEach((q, k) => { if (lg.names[k] === 'wood') return; const a = I.length; for (let i = q.start; i < q.start + q.count; i++) I.push(g.index.getX(i)); o.addGroup(a, I.length - a, k); }); o.setIndex(I); fixed(o, mt(lg), posts); fixed(postGeometry(), fenceMaterial(), posts); } this.posts = posts;
   }
   /** only the stones that can be seen; the ones close by come first, because only those throw a shadow */
   sift(cam, frustum, lod) {
@@ -121,12 +128,34 @@ export class Flora {
     for (let i = 0; i < o.n; i++) { const k = i * 16, d = (S[k + 12] - p.x) ** 2 + (S[k + 14] - p.z) ** 2; if (d > 390 ** 2) continue; ball.center.set(S[k + 12], S[k + 13] + 0.6, S[k + 14]); ball.radius = 6; const seen = frustum.intersectsSphere(ball) && !hidden(S[k + 12], S[k + 14], 2.8, S[k + 13] + 1.6); if (seen && d < 70 * 70) put(k); else if (seen) late.push(k); }
     ball.radius = 1.6; o.near = w; late.forEach(put); o.seen = w; o.m.count = w; o.m.visible = w > 0; const at = o.m.instanceMatrix; at.clearUpdateRanges(); at.addUpdateRange(0, w * 16); at.needsUpdate = true;
   }
-  update(cam, frustum, q, lod = 1) { this.sift(cam, frustum, lod); this.fence(cam, frustum); for (const k in this.sets) this.sets[k].scale = lod; for (const k in this.sets) this.sets[k].update(cam, frustum, k === 'grass' ? q : k === 'sun' ? Math.sqrt(q) : 1); }
+  /** while he is in another world: what he will see when he comes back grows now, a millisecond at a time. `places`: metres along the road */
+  ahead(places) { const G = (this.grown ??= new Set()); for (const s of places) { if (G.has(s)) continue; at(s, 0, v); const x = v.x, z = v.z, until = performance.now() + 1.2; for (const k in this.sets) if (!this.sets[k].ahead(x, z, until)) return; G.add(s); } }
+  update(cam, frustum, q, lod = 1) {
+    this.sift(cam, frustum, lod); this.fence(cam, frustum); const S = this.sets, w = (this.wide ??= { f: new THREE.Frustum(), m: new THREE.Matrix4(), at: new THREE.Vector3(1e9, 0, 0), q: new THREE.Quaternion(), turn: 0, warm: 0 });
+    // flowers in one picture, grass in the next, for a view a little wider than the real one. When the camera jumps, everything at once
+    const far = w.at.distanceToSquared(cam.position), jump = far > 1.2 || Math.abs(w.q.dot(cam.quaternion)) < 0.9996 || w.lod !== lod || w.density !== q; w.at.copy(cam.position); w.q.copy(cam.quaternion); w.lod = lod; w.density = q; w.turn ^= 1;
+    w.m.copy(cam.projectionMatrix); for (let i = 0; i < 16; i += 4) { w.m.elements[i] *= 0.93; w.m.elements[i + 1] *= 0.93; } w.f.setFromProjectionMatrix(w.m.multiply(cam.matrixWorldInverse)); if (jump) w.warm = 3; else if (w.warm > 0) w.warm--; if (far > 900) w.lots = 24; else if (w.lots > 0) w.lots--;
+    for (const k in S) {
+      if (k === 'turf' && lod < 0.75) { if (!this.bare) { this.bare = true; for (const m of S.turf.meshes) { m.visible = false; m.geometry.instanceCount = 0; } } continue; } if (k === 'turf') this.bare = false;
+      const tree = k === 'oak' || k === 'poplar' || k === 'blossom'; if (!tree && !w.warm && (k === 'sun') !== !!w.turn) continue;
+      S[k].scale = lod; S[k].lots = w.lots > 0; S[k].update(cam, tree ? frustum : w.f, k === 'grass' || k === 'turf' ? q : k === 'sun' ? Math.sqrt(q) : 1);
+    }
+  }
 }
 
 /** the same shape for the shadow map, its wood marked so that only the leaves are cut out */
 function wooden(l) { const g = l.geo.clone(), u = g.attributes.uv; if (g.groups.length) g.groups.forEach((q, k) => { if (l.names[k] === 'bark') for (let i = q.start; i < q.start + q.count; i++) u.setX(g.index.getX(i), -5); }); return g; }
 
+/** sprigs that lost their twig when the scan was thinned hang in the air beside the crown: they go */
+function tidy(l) {
+  const g = l.geo; if (!g.index) return l; const ix = g.index.array, P = g.attributes.position, k0 = l.names.indexOf('leaf'), G = g.groups.length ? g.groups : [{ start: 0, count: ix.length, materialIndex: 0 }], Q = G.find((_, i) => (G.length > 1 ? i === k0 : true)); if (!Q) return l;
+  const up = new Int32Array(P.count).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = Q.start; i < Q.start + Q.count; i += 3) { up[top(ix[i])] = top(ix[i + 1]); up[top(ix[i + 1])] = top(ix[i + 2]); }
+  // leaves within a hand's breadth of each other belong together
+  const S = 0.15, by = new Map(), seen = new Uint8Array(P.count); for (let i = Q.start; i < Q.start + Q.count; i++) { const a = ix[i]; if (seen[a]) continue; seen[a] = 1; const k = Math.floor(P.getX(a) / S) + ',' + Math.floor(P.getY(a) / S) + ',' + Math.floor(P.getZ(a) / S), o = by.get(k); if (o === undefined) by.set(k, a); else up[top(a)] = top(o); }
+  for (const [k, a] of by) { const [x, y, z] = k.split(',').map(Number); for (const [i, j, h] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [1, 0, 1], [0, 1, 1], [1, -1, 0], [1, 0, -1], [0, 1, -1]]) { const o = by.get((x + i) + ',' + (y + j) + ',' + (z + h)); if (o !== undefined) up[top(a)] = top(o); } }
+  const size = new Map(); for (let i = Q.start; i < Q.start + Q.count; i += 3) { const t = top(ix[i]); size.set(t, (size.get(t) ?? 0) + 1); } const least = Q.count / 3 * 0.02, I = [], out = g.clone(); out.clearGroups(); let gone = 0;
+  G.forEach((q) => { const s = I.length; for (let i = q.start; i < q.start + q.count; i += 3) { if (q === Q && size.get(top(ix[i])) < least) { gone++; continue; } I.push(ix[i], ix[i + 1], ix[i + 2]); } if (g.groups.length) out.addGroup(s, I.length - s, q.materialIndex); }); out.setIndex(I); (window.__tidy ??= []).push([gone, Q.count / 3, size.size]); return { ...l, geo: out };
+}
 /** the same tree with every `n`th leaf, each one larger: for the far hillsides */
 function sparse(l, n, grow) {
   const g = l.geo, ix = g.index.array, P = g.attributes.position, up = new Int32Array(P.count).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, leaf = g.groups.length ? g.groups.filter((_, i) => l.names[i] === 'leaf') : [{ start: 0, count: ix.length }], o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k].clone());

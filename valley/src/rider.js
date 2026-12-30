@@ -75,7 +75,7 @@ export class Rider {
   /** sits on it at once */
   mount(name) { const n = this.rides[name]; if (!n) return; for (const q in this.rides) { this.rides[q].gone.value = 1; this.rides[q].g.visible = false; } n.gone.value = 0; n.g.visible = true; this.ride = n; this.next = null; this.k = 0; this.hop = 0; }
   /** a number of the vehicle, half way between two while one becomes the other */
-  of(f) { const a = f(this.ride.o); return this.next ? lerp(a, f(this.next.o), this.k) : a; }
+  of(f) { const a = f(this.ride.o); return this.next && !this.flash ? lerp(a, f(this.next.o), this.k) : a; }
   /** starts a tight turn on the spot he is, towards the side with more room */
   turnRound() { if (this.uturn || this.stop) return; const k = this.dir * this.side > 0 ? 1 : -1; this.uturn = { k, to: this.heading + Math.PI * k, t: 0 }; this.leave(); this.rest = false; }
   /** from the line into the open */
@@ -95,7 +95,7 @@ export class Rider {
     if (turning) { pedal = 0.5; sprint = 0; brake = this.v > 3.4 ? 0.6 : 0; }
     const slope = this.grade, off = this.off, push = pedal * (sprint ? 5.2 : 3.0) / (1 + this.v * 0.10), drag = 0.055 * this.v + 0.0135 * this.v * this.v + off * W.soft * 0.17 * this.v;
     const v0 = this.v, rough0 = 1 - 0.28 * off * (W.road === false ? 0 : 1), legs = Math.max(pedal && slope > 0 ? Math.min(1.3, this.v) : 0, this.v + (push - drag - slope * (W.name === 'valley' ? 7.0 : 0) - brake * 7.5) * dt), go = (o) => { if (!o.speeds) return legs; const w = brake ? 0 : sprint ? o.speeds[2] : pedal > 0.9 ? o.speeds[1] : pedal > 0 ? (turning ? 3.2 : o.speeds[0]) : 0; return Math.max(0, this.v + clamp((w * (this.limit ?? 1) * rough0 - this.v) * 1.1, brake ? -11 : -4.5, 4.6) * dt); };
-    this.v = this.of(go); if (!pedal && this.v < 0.08) this.v = 0; if (this.stop) this.v = damp(this.v, 0, this.stop, dt); this.acc = damp(this.acc, (this.v - v0) / dt, 5, dt);
+    this.v = this.of(go); if (this.limit < 1) this.v = Math.min(this.v, damp(v0, this.limit * 8, 1.6, dt)); if (!pedal && this.v < 0.08) this.v = 0; if (this.stop) this.v = damp(this.v, 0, this.stop, dt); this.acc = damp(this.acc, (this.v - v0) / dt, 5, dt);
     this.steerA = damp(this.steerA, turning ? 0 : steer, 5, dt); this.idle = steer ? 0 : this.idle + dt; const h0 = this.heading; let lateral = 0, near = 1;
     if (!this.free) {
       // ---- on the line: it carries him along, he chooses the side

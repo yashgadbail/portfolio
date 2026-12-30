@@ -9,6 +9,7 @@ export const STOPS = [
   { id: 'jungle', world: 'jungle', s: 1792, name: 'Dinosaur jungle', world0: true },
   { id: 'scrap', world: 'scrap', s: 2282, name: 'Robot scrapyard', world0: true },
   { id: 'city', world: 'city', s: 2742, name: 'Rainy city', world0: true },
-  { id: 'cinema', world: 'cinema', s: 3222, name: 'Open-air cinema', world0: true },
+  { id: 'pack', world: 'cinema', s: 3288, name: 'The wolf pack' },
+  { id: 'cinema', world: 'cinema', s: 3399, name: 'Open-air cinema', world0: true },
   { id: 'stage', world: 'valley', s: 3553, name: 'The stage' },
 ];

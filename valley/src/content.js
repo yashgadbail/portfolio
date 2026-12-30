@@ -16,7 +16,7 @@ export const projects = [
 ];
 /** what the two home pages say about themselves, December 2026 */
 export const products = [
-  { name: 'OpenWolfpack', text: 'AI agents that do the work for a business.', link: ['studio.mywolf.ai', 'https://studio.mywolf.ai'] },
+  { name: 'OpenWolfpack', text: 'My biggest creation. AI agents that work together as a pack and do real work for a business.', link: ['studio.mywolf.ai', 'https://studio.mywolf.ai'] },
   { name: 'Cerebro', text: 'A second brain for an organisation. It gathers company knowledge and answers questions with cited evidence. In development.', link: ['cerebro.intsen.ai', 'https://cerebro.intsen.ai'] },
 ];
 /** the NGO: he is its lead for Pune (told by Yash, 30 December 2026) */
@@ -25,8 +25,8 @@ export const ngo = { name: 'Tap To Smile', when: 'Since April 2022', text: 'I am
 export const award = { name: 'Employee of the Year', when: '2026', at: 'Equations Work', text: 'At Equations Work, for my work in automation, Azure OpenAI and project delivery.' };
 /** My work, in groups: [heading, entries] */
 export const work = [
-  ['Projects', projects],
   ['Products I built', products],
+  ['Projects', projects],
   ['Experience', [
     { name: 'Equations Work', when: 'Since March 2023', text: 'Automation, Microsoft Azure, Azure OpenAI and software project management. Began as a trainee software engineer with vector databases, language models and retrieval pipelines.' },
     { name: award.name, when: award.when, text: award.text },
@@ -44,7 +44,7 @@ export const work = [
   ]],
 ];
 const card = (e, look, at, more) => ({ ...e, look, at, ...more });
-/** the cards by the road: look is one of the seven in cards.css, at is [world, from metre, to metre] */
+/** the cards by the road: look is one of the eight in cards.css, at is [world, from metre, to metre] */
 export const cards = [
   card(projects[0], 'seed', ['valley', 95, 215], { kind: 'Project' }),
   card(projects[1], 'gauge', ['ocean', 440, 560], { kind: 'M.Sc. work, 2024 to 2026' }),
@@ -54,22 +54,23 @@ export const cards = [
   card(projects[3], 'tag', ['jungle', 1890, 2005], { kind: 'For the visually impaired', name: 'Object Tracking', text: 'A camera tracks objects and describes the surroundings.' }),
   card(projects[4], 'plate', ['scrap', 2390, 2500], { kind: 'Project' }),
   card(products[1], 'plate', ['scrap', 2522, 2640], { kind: 'Product', text: 'A second brain for an organisation. Its answers cite the evidence.' }),
-  card(projects[5], 'neon', ['city', 2830, 2940], { kind: 'Project' }),
-  card(products[0], 'neon', ['city', 2958, 3055], { kind: 'Product' }),
-  { name: 'Consulting', kind: 'For AI companies', text: 'I advise companies that build with AI.', link: ['Write to me', MAIL], look: 'neon', at: ['city', 3072, 3170] },
-  { name: 'Get in touch', kind: 'Admit one', text: 'Open to research, collaborations and interesting problems.', link: ['Write to me', MAIL], look: 'ticket', at: ['cinema', 3246, 3400] },
+  card(projects[5], 'neon', ['city', 2850, 2965], { kind: 'Project' }),
+  { name: 'Consulting', kind: 'For AI companies', text: 'I advise companies that build with AI.', link: ['Write to me', MAIL], look: 'neon', at: ['city', 3030, 3140] },
+  card(products[0], 'night', ['cinema', 3355, 3399], { kind: 'My biggest creation', text: 'AI agents that work as a pack and do real work for a business.', link: ['Open the studio', 'https://studio.mywolf.ai'] }),   // the pack has just answered
+  { name: 'Get in touch', kind: 'Admit one', text: 'Open to research, collaborations and interesting problems.', link: ['Write to me', MAIL], look: 'ticket', at: ['cinema', 3404, 3458] },
   { name: award.name, kind: 'Award, 2026', text: award.text, link: ['More on LinkedIn', IN], look: 'seed', art: 'rosette', at: ['valley', 3546, 3617] },   // beside the stage
   { name: 'GATE 2024', kind: 'Qualified twice', text: 'Computer Science and IT, and Data Science and AI.', link: ['More on LinkedIn', IN], look: 'seed', at: ['valley', 3622, 3745] },
 ];
 /** [world, from metre, to metre, words] */
 export const lines = [
-  ['valley', 24, 62, 'Every good story starts somewhere ordinary.'], ['valley', 268, 334, 'The picture is jamming. Keep pedalling.'],
+  ['valley', 24, 98, 'Every good story starts somewhere ordinary.'], ['valley', 268, 334, 'Keep pedalling. The road is about to change.'],
   ['ocean', 352, 400, 'An ocean planet, one hand deep.'], ['ocean', 590, 660, 'That is not a mountain range.'], ['ocean', 700, 780, 'Faster.'],
-  ['valley', 836, 890, 'And back home, in blossom.'], ['valley', 1190, 1240, 'Somebody wants to race.'], ['valley', 1252, 1289, 'It is jamming again.'],
+  ['valley', 836, 890, 'And back home, in blossom.'], ['valley', 1190, 1240, 'Somebody wants to race.'], ['valley', 1252, 1289, 'The road is changing again.'],
   ['desert', 1306, 1360, 'Somewhere red, far from the sun.'], ['desert', 1468, 1520, 'Noon. The ship leaves without you.'], ['desert', 1716, 1766, 'Hold on to the wheel.'],
   ['jungle', 1786, 1840, 'Warm rain. Something large is breathing.'], ['jungle', 2200, 2254, 'Drive. Do not look back.'],
   ['scrap', 2276, 2325, 'A yard full of machines nobody switched off.'], ['scrap', 2668, 2714, 'They remember you now.'],
   ['city', 2736, 2790, 'Rain on every window. The street starts to bend.'], ['city', 3140, 3194, 'Straight up. Keep driving.'],
+  ['cinema', 3250, 3284, 'Some nights you hear them before you see them.'], ['cinema', 3331, 3348, 'One calls. The whole pack answers.'],
   ['valley', 3560, 3610, 'Home. The sunflowers are still here.'],
 ];
 /** how to ride: [what, keyboard, touch]; an empty string leaves the line out for that kind of input */
@@ -95,6 +96,7 @@ export const credits = [
   ['Dune Buggy', 'yellingorange', 'https://sketchfab.com/3d-models/dune-buggy-0c914465dcfa455b8cff170c6ed75d47', 'CC BY 4.0'],
   ['Military Off-Road Jeep 3D Mode', 'RapidAssets', 'https://sketchfab.com/3d-models/military-off-road-jeep-3d-mode-9b6f1b13f4ab4249aefebd2309195ea7', 'CC BY 4.0'],
   ['Male Pteranodon - Natural Locomotion Rig', 'Animal Animator', 'https://sketchfab.com/3d-models/male-pteranodon-natural-locomotion-rig-cfc9ae11a807447dbcaece3753ded59f', 'CC BY 4.0'],
+  ['Gray Wolf (Northwestern Wolf) Rigged, Animated', 'Animal Animator', 'https://sketchfab.com/3d-models/gray-wolf-northwestern-wolf-rigged-animated-747ff8f2e4ca4a4c8df2ae315db97c7b', 'CC BY 4.0'],
   ['Cafe Racer', 'Milin Andrei', 'https://sketchfab.com/3d-models/cafe-racer-c02dec85ac0541b8ab6dd56098706b50', 'CC BY 4.0'],
   ['Humanoid robot AI realistic', '3dUVpro', 'https://sketchfab.com/3d-models/humanoid-robot-ai-realistic-5d51b69cab084de0baae67ba366ce03d', 'CC BY 4.0'],
   ['Scrapyard II.', '\u041e\u0440\u0440\u043d\u0434\u043f \u042f\u0422G (orphanrtg)', 'https://sketchfab.com/3d-models/scrapyard-ii-62a2fe42b6a748e38966c9169a1aefd3', 'CC BY 4.0'],
@@ -102,6 +104,7 @@ export const credits = [
   ['Old Arcade Cabinets', 'Hrvoje Wächter', 'https://sketchfab.com/3d-models/old-arcade-cabinets-fc863ca4e3f94b4c8729f091e36238cf', 'CC BY 4.0'],
   ['Eumig Film Projector, and the film reels made from it', 'AleixoAlonso', 'https://sketchfab.com/3d-models/eumig-film-projector-151d8ee40b244a9b9666822ddeb08557', 'CC BY 4.0'],
   ['The Milky Way panorama', 'ESO/S. Brunier', 'https://www.eso.org/public/images/eso0932a/', 'CC BY 4.0'],
+  ['Moon', 'NASA\'s Scientific Visualization Studio', 'https://svs.gsfc.nasa.gov/4720', 'public domain'],
   ['Satellite pictures: Sentinel-2 cloudless', 'EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)', 'https://cloudless.eox.at', 'CC BY 4.0'],
   ['Mountain heights: Mapzen terrain tiles', 'produced using Copernicus data funded by the European Union (EU-DEM), offene Daten Österreichs, SRTM and GMTED2010 courtesy of the U.S. Geological Survey, ETOPO1 NOAA', 'https://registry.opendata.aws/terrain-tiles/', 'open data'],
   ['Hiker, wyvern, horse, stag, swan and dinosaurs', 'Grab3D', 'https://grab3d.com/', 'CC0'], ['Spacecraft, manta ray, wrecks, robots, city, jungle plants, camp and stage', 'Tevy', 'https://tevy.dev/models', 'CC0'],

@@ -1,0 +1,22 @@
+#ui .ticket.baking, #ui .ticket.baking * { visibility: hidden !important; animation: none !important; }
+#ui .ticket .paper { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+#ui .ticket.baked .face { background: none; box-shadow: none; clip-path: none !important; -webkit-mask: none; mask: none; border-radius: 0; overflow: visible; }
+#ui .ticket.baked .face > :is(svg, i, img) { display: none; }
+#ui .ticket.baked:not([data-look=ticket]) .face::before, #ui .ticket.baked:not([data-look=ticket]) .face::after { display: none; }
+
+/* ---- the card on small screens: narrow, low, and only for a few seconds; then a tab at the edge keeps its name */
+#ui .fold { display: none; position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--ink); } #ui .fold svg { display: block; width: 15px; height: 15px; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; } #ui.tight .fold { display: block; }
+#ui.tight .ticket { position: relative; }
+#ui .tab { display: none; margin: -4px 0 -4px calc(-1 * var(--l)); padding: 6px 0; min-height: 44px; border: 0; background: none; max-width: 70vw; align-self: flex-start; text-align: left; } #ui.tight .tab.on { display: block; animation: tab .28s cubic-bezier(.2, .8, .2, 1); } @keyframes tab { from { opacity: 0; translate: -26px 0; } }
+#ui .tab span { display: block; box-sizing: border-box; height: 32px; padding: 0 30px 0 var(--l); border-radius: 0 5px 5px 0; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 32px; font-weight: 680; font-stretch: 82%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 9px rgb(0 0 0 / .38); position: relative; }
+#ui .tab span::after { content: ''; position: absolute; right: 13px; top: 11px; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2.2px 2.2px 0; rotate: -45deg; }
+.tab { --paper: #f1e4c0; --ink: #1d3b28; } .tab[data-look=gauge] { --paper: #17262d; --ink: #e9f6f7; } .tab[data-look=page] { --paper: #ebdfc4; --ink: #33241c; } .tab[data-look=tag] { --paper: #dcc88f; --ink: #2b2f1a; } .tab[data-look=plate] { --paper: #b0b8bb; --ink: #14181a; } .tab[data-look=neon] { --paper: #14141d; --ink: #ffd9e6; } .tab[data-look=night] { --paper: #17223a; --ink: #eaf0f8; } .tab[data-look=ticket] { --paper: #ffc42e; --ink: #12261c; }
+#ui.small .ticket { width: min(244px, 66vw); }
+#ui.small .face { min-height: 0; padding: 11px 38px 1px 16px; }
+#ui.small .face .kind, #ui.small .face .art, #ui.small .face .string { display: none; }
+#ui.small .face h2 { font-size: 21px; } #ui.small .face .text { margin: 4px 0 0; font-size: 14.5px; line-height: 1.28; } #ui.small .face a { font-size: 15px; min-height: 40px; }
+#ui.small [data-look=seed] .face { padding-top: 19px; } #ui.small [data-look=seed] .face::before { height: 9px; } #ui.small [data-look=seed] .face::after { inset: 14px 5px 5px; }
+#ui.small [data-look=page] .face { padding: 11px 34px 9px 50px; } #ui.small [data-look=tag] .face { padding: 11px 34px 1px 46px; }
+#ui.small [data-look=plate] i { display: none; } #ui.small [data-look=neon] i { inset: 5px; border-width: 1.5px; } #ui.small [data-look=neon] .face { padding: 14px 38px 4px 19px; }
+#ui.small [data-look=ticket] .face { padding-left: 24px; } #ui.small [data-look=ticket] i, #ui.small [data-look=ticket] .face::after { display: none; }
+#ui.small [data-look=tag] .face { background-size: auto, 0 0, auto, auto; }

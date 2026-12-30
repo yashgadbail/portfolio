@@ -1,0 +1,18 @@
+// The browser takes up to a second to paint a card of gradients, masks and glow for the first time, and the ride would stand still for it.
+// So the card's paper, steel or glass is drawn into a picture beside the graphics card; only the words stay words.
+import './bake.css';
+const LOOK = ['position', 'left', 'top', 'width', 'height', 'margin', 'padding', 'box-sizing', 'overflow', 'background-color', 'background-image', 'background-position', 'background-size', 'background-repeat', 'background-origin', 'background-clip', 'border-top', 'border-right', 'border-bottom', 'border-left', 'border-radius', 'box-shadow', 'clip-path', 'mask-image', 'mask-position', 'mask-size', 'mask-repeat', 'opacity', 'transform', 'translate', 'rotate', 'scale'];
+const style = (e, pseudo) => { const s = getComputedStyle(e, pseudo); return LOOK.map((k) => `${k}:${s.getPropertyValue(k)}`).join(';'); };
+/** box: the card, just filled and not shown yet */
+export async function bake(box) {
+  const face = box.querySelector('.face'), turn = (box.bake = (box.bake ?? 0) + 1), done = (ok) => { if (box.bake === turn) { box.classList.remove('baking'); box.classList.toggle('baked', ok); } }; if (!face) return; box.classList.remove('baked'); box.classList.add('baking'); const late = setTimeout(() => done(false), 700);
+  try {
+    const was = box.style.display; box.style.display = 'block'; const w = face.offsetWidth, h = face.offsetHeight, X = document.implementation.createHTMLDocument('').body, make = (css) => { const e = X.ownerDocument.createElement('div'); e.style.cssText = css; return e; };
+    const root = make(`${style(face)};position:absolute;left:0;top:0;margin:0;width:${w}px;height:${h}px`), extra = (p) => { const s = getComputedStyle(face, p), text = s.content.replace(/^["']|["']$/g, ''); return s.display !== 'none' && s.content !== 'none' && s.content !== 'normal' && !text ? make(style(face, p)) : null; }, b4 = extra('::before'), top = extra('::after'), img0 = face.querySelector('img'), pic = img0 && getComputedStyle(img0).display !== 'none' ? img0 : null; if (b4) root.append(b4);
+    for (const e of face.children) if (e.matches('svg, i') && getComputedStyle(e).display !== 'none') { const c = e.matches('svg') ? X.ownerDocument.importNode(e, true) : make(''); c.setAttribute('style', style(e)); root.append(c); } if (top && !pic) root.append(top); const round = parseFloat(getComputedStyle(face).borderRadius) || 0, at = pic && [pic.offsetLeft, pic.offsetTop, pic.offsetWidth, pic.offsetHeight]; box.style.display = was;
+    const k = Math.min(2, Math.max(1.5, devicePixelRatio)), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = Math.round(w * k); c.height = Math.round(h * k); c.className = 'paper'; c.setAttribute('aria-hidden', 'true');
+    const draw = async (e) => { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * k}" height="${h * k}" viewBox="0 0 ${w} ${h}"><foreignObject width="${w}" height="${h}">${new XMLSerializer().serializeToString(e)}</foreignObject></svg>`); await img.decode(); x.drawImage(img, 0, 0, c.width, c.height); };
+    await draw(root); if (pic) { await pic.decode(); x.save(); x.scale(k, k); x.beginPath(); x.roundRect(0, 0, w, h, round); x.clip(); x.beginPath(); x.arc(at[0] + at[2] / 2, at[1] + at[3] / 2, at[2] / 2, 0, 7); x.clip(); x.drawImage(pic, ...at); x.restore(); if (top) await draw(top); }
+    if (box.bake !== turn) return; face.prepend(c); done(true);
+  } catch (e) { console.warn('card', e); done(false); } finally { clearTimeout(late); }
+}

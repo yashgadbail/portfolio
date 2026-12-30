@@ -1,5 +1,7 @@
 // The raw material of every sound: rain, insects, engines, a throat the size of a house. Plain numbers, worked out once beside the main thread (sound.worker.js); nothing here was ever recorded.
 import { lerp, smooth } from './noise.js';
+import { make as wolf } from './sound-wolf.js';
+import { make as water } from './sound-water.js';
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), nz = () => Math.random() * 2 - 1;
 
 // ---------- tools
@@ -132,4 +134,6 @@ export const MAKE = {
 function groan(o, R, at, len, v, modes) { let t = 0; while (t < len) { const k = t / len, a = v * Math.sin(Math.PI * k) ** 0.8 * rnd(0.6, 1); modes.forEach((f, j) => ring(o, R, at + t, f * (1 + 0.10 * Math.sin(Math.PI * k)), a / (1 + j * 0.9), 0.10)); burst(o, R, at + t, modes[1], 1, a * 0.25, 0.012); t += 1 / lerp(17, 74, Math.sin(Math.PI * k) ** 1.5) * rnd(0.85, 1.15); } }
 /** an echo with no particular place: it must be as fast as the device plays */
 export function echo(R) { const n = Math.floor(R * 3.6), o = [0, 1].map(() => { const x = new Float32Array(n); let l = 0; for (let i = 0; i < n; i++) { const k = i / n, a = lerp(0.35, 0.86, k); l = l * a + nz() * (1 - a); x[i] = l * (1 - k) ** 3 * Math.min(1, i / 300); } return x; }); return o; }
+Object.assign(MAKE, wolf, water);
+export { ring, drop, sieve, burst, room, line, peak, throat, strike };
 export const make = (name) => { const R = RATE[name] ?? 32000; return { R, d: MAKE[name](R) }; };

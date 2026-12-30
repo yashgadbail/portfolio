@@ -31,10 +31,10 @@ const GREEN = /* glsl */`
   float wide = texture2D(tRock, w1*vec2(0.0042,0.0013)+0.15).g;
   diffuseColor.rgb *= mix(1.0, relief*(0.30 + 1.95*wide)*(1.0 + 0.55*smoothstep(0.22, 0.05, lum)), isRock*0.9); diffuseColor.rgb *= mix(1.0, (0.82 + 0.5*s1)*mix(1.0, relief, 0.25), snow*0.8); }
   float grass = (1.0 - smoothstep(0.0, 0.25, st))*(1.0 - snow); vec3 tone = mix(vec3(0.70,0.80,0.66), vec3(1.34,1.16,0.86), smoothstep(0.16, 0.52, s3)); 
-  diffuseColor.rgb *= mix(vec3(1.0), tone*(0.60 + 1.15*s1), grass*0.85);
+  diffuseColor.rgb *= mix(vec3(1.0), tone*(0.60 + 1.15*s1), grass*0.85); if (uFine > 0.5){ float sh = texture2D(tRock, vW.xz*0.0131+0.6).g, sm = texture2D(tRock, vW.zx*0.031).g; diffuseColor.rgb *= mix(1.0, mix(0.42, 1.28, smoothstep(0.20, 0.36, sh*0.65+sm*0.35)), grass*0.75); }
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20,0.27,0.13)*lum*(0.7+0.9*s1), grass*smoothstep(0.25, 0.85, vWood)*0.80);`.replace('SUNV', SUN.clone().normalize().toArray().map((v) => v.toFixed(4)).join(','));
 /** how thick the spruces stand here, 0 to 1: in stands with clearings between them, thinner towards the tree line */
-const stand = (x, z, y) => { const c = fbm(x / 210 + 3.1, z / 210 - 1.7, 4), top = 470 + 150 * fbm(x / 330, z / 330, 2); return smooth(-0.26, 0.02, c + 0.10 * (1 - y / 300)) * (1 - smooth(top - 190, top, y)) * smooth(4, 26, y); };
+const stand = (x, z, y) => { const c = fbm(x / 210 + 3.1, z / 210 - 1.7, 4), top = 470 + 150 * fbm(x / 330, z / 330, 2); return Math.max(smooth(-0.40, -0.06, c + 0.10 * (1 - y / 300)), 0.16) * (1 - smooth(top - 190, top, y)) * smooth(4, 26, y); };
 /** a spruce as it looks from half a kilometre: five hanging skirts, ragged at the rim */
 function spruce() {
   const P = [], N = [], C = [], S = 7, T = [[0.10, 0.44, 0.215], [0.27, 0.60, 0.185], [0.44, 0.75, 0.145], [0.60, 0.89, 0.100], [0.76, 1.00, 0.056]];

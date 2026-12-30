@@ -1,0 +1,4 @@
+# yashgb.com runs on Hostinger, which sends these as plain text: films then cannot be rewound and Firefox may refuse them
+AddType video/webm .webm
+AddType model/gltf-binary .glb
+AddType application/wasm .wasm

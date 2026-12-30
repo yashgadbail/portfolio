@@ -39,10 +39,12 @@ class Surprises {
   async bring(scene, parent, group) {
     const g = this.g; group.visible = false; parent.add(group); const T = new Set(); group.traverse((m) => { for (const k of [m.material ?? []].flat()) for (const n in k) if (k[n]?.isTexture && k[n].image) T.add(k[n]); }); for (const t of T) { g.renderer.initTexture(t); await frame(); } await ready(g, scene); group.visible = true;
   }
-  async build(n) { try { const w = n === 'valley' ? { scene: this.g.scene, root: this.g.scene } : this.g.cross.worlds[n], p = await (await PARTS[n]()).build(this, w); this.parts[n] = p; this.runs[n] = () => p.update(this.dt, this.g.t, this.g.rider); (window.__log ??= []).push([n + ' surprises', Math.round(performance.now())]); } catch (e) { for (const k of OF[n]) SECRETS.delete(k); console.error('surprises', n, e); } }
+  async build(n) { try { const w = n === 'valley' ? { scene: this.g.scene, root: this.g.scene } : this.g.cross.worlds[n]; if (!w) return; const p = await (await PARTS[n]()).build(this, w); if (n !== 'valley' && this.g.cross.worlds[n] !== w) return; this.parts[n] = p; this.runs[n] = () => p.update(this.dt, this.g.t, this.g.rider); (window.__log ??= []).push([n + ' surprises', Math.round(performance.now())]); } catch (e) { if (n !== 'valley' && !this.g.cross.worlds[n]) return; for (const k of OF[n]) SECRETS.delete(k); console.error('surprises', n, e); } }
   /** for tests: when everything asked for stands */
   async built() { this.ask(); await this.queue; }
   ask() { const x = this.g.cross; for (const n in PARTS) if (!this.asked.has(n) && (n === 'valley' ? this.g.hobbies || this.g.failed?.hobbies : x.worlds[n])) { this.asked.add(n); this.queue = this.queue.then(() => this.build(n)); } }
+  /** a world was let go, and its surprises with it */
+  forget(n) { if (!this.asked.has(n)) return; this.queue = this.queue.then(() => { delete this.parts[n]; delete this.runs[n]; this.was[n] = false; this.asked.delete(n); }); delete this.runs[n]; delete this.parts[n]; }
   ring() {
     const t = this.t, p = this.g.rider.root.position; if (Math.hypot(p.x - CASTLE.x, p.z - CASTLE.z) > 330) return; this.rings = this.rings.filter((q) => t - q < 7); this.rings.push(t); if (this.rings.length < 3 || this.answer > t) return; this.rings.length = 0; this.answer = t + 24; for (let i = 0; i < 3; i++) this.toll.push(t + 1.6 + i * 3.1);
     this.say('The castle has a bell, too.', 5, 2.4); this.secret('bell', null, 9);

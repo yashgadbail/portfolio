@@ -10,10 +10,10 @@ export const FURTHER = { desert: () => import('./desert.js'), jungle: () => impo
 const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 /** g: game, get(names): models */
 export async function further(g, get, only) {
-  for (const name in FURTHER) {
-    if (only && !only.includes(name)) continue; if (g.cross.worlds[name]) continue;
+  for (const name in FURTHER) { if (only && !only.includes(name)) continue; if (g.cross.worlds[name]) continue; await single(g, get, name); }
+}
+export async function single(g, get, name) {
     try { const t0 = performance.now(), m = await part(FURTHER[name]), w = await m.build(g, get); await settle(g, w); g.cross.add(name, w, m.info); w.quest = m.quest; (window.__log ??= []).push([name + ' ready', Math.round(performance.now() - t0)]); } catch (e) { console.error(name, e); (g.failed ??= {})[name] = String(e.stack ?? e); }
-  }
 }
 const tiny = (g) => (g.tiny ??= new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, samples: g.post.samples }));
 /** compiles in the background, for the kind of target the picture is really drawn into and for every light that can be there: with and without the hover bike's lamp, and in the mirror of the water, where there is none. Otherwise the driver would do it at the first sight of it, one after the other */
@@ -36,9 +36,11 @@ export async function taste(g, scene, shade = true, lamps = [0, 1]) {
     r.setRenderTarget(null); r.shadowMap.autoUpdate = auto; for (const m of shut) m.visible = false; L.forEach((m, j) => { m.visible = was[j]; }); Object.keys(R).forEach((k, j) => { R[k].g.visible = rides[j]; }); if (reel) reel.visible = seen; if (home !== scene) { if (home) home.add(root); else scene.remove(root); } await frame();
   }
 }
+/** the graphics card has these pictures now, so the unpacked copy in the page's own memory can go */
+function drop(r, T) { for (const t of T) { const s = t.source, b = s?.data; if (typeof ImageBitmap === 'undefined' || !(b instanceof ImageBitmap) || r.properties.get(t).__version !== t.version) continue; s.data = { width: b.width, height: b.height, gone: true }; b.close(); } }
 /** everything the graphics card has to learn about a world, in small bites, so that the ride does not stutter */
 export async function settle(g, w, done) {
   const r = g.renderer; if (!done) { if (!/nopack/.test(location.search)) pack(w.scene); if (g.level > 2) await thin(w.scene); } await breathe(); const T = new Set(); w.scene.traverse((m) => { for (const k of [m.material ?? []].flat()) { for (const n in k) if (k[n]?.isTexture) T.add(k[n]); for (const n in k.uniforms ?? {}) if (k.uniforms[n].value?.isTexture) T.add(k.uniforms[n].value); } });
   await upload(r, [...T]);
-  await ready(g, w.scene); await taste(g, w.scene, true, done ? [0] : [0, 1]); if (!done && g.cross) g.cross.views[g.cross.here].begin();
+  await ready(g, w.scene); await taste(g, w.scene, true, done ? [0] : [0, 1]); if (g.lean) drop(r, T); if (!done && g.cross) g.cross.views[g.cross.here].begin();
 }

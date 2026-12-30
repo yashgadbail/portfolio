@@ -41,7 +41,7 @@ export class Journey {
   refresh() {
     const { g, seen } = this.story, won = g.quest?.won ?? new Set(), here = this.now;
     for (const [b, s] of this.stop) {
-      const ready = !!g.cross?.views?.[s.world], has = s.world0 && REELS.includes(s.world), left = (s.cards ?? []).filter((c) => !seen.has(c)), note = [];
+      const ready = !!g.cross?.views?.[s.world] || !!g.lean && !!window.__ready && !g.failed?.[s.world], has = s.world0 && REELS.includes(s.world), left = (s.cards ?? []).filter((c) => !seen.has(c)), note = [];
       if (!ready) note.push('Still loading'); else { if (has) note.push(won.has(s.world) ? 'Reel won' : 'Reel not won yet'); if (left.length) note.push(`Not seen yet: ${left.map((c) => c.name).join(', ')}`); else if (s.cards?.length && !has) note.push('Seen'); }
       const t = note.join('. '); if (b.lastChild.textContent !== t) b.lastChild.textContent = t; b.disabled = !ready; b.classList.toggle('won', won.has(s.world)); if (here.stop === s) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current');
     }

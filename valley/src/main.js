@@ -3,9 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { patient } from './again.js';
+import { patient } from './again.js'; import { LEAN, nearby } from './lean.js'; import { died } from './alive.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { SUN, U, HAZE, loadTextures, finer, upload } from './look.js';
+import { SUN, U, HAZE, loadTextures, finer, upload, lose } from './look.js';
 import { buildGround, tiles } from './ground.js';
 import { buildSky } from './sky.js';
 import { loadRange, buildRange } from './range.js';
@@ -17,9 +17,9 @@ import { Dragon } from './dragon.js';
 import { Beasts } from './beasts.js';
 import { Post } from './post.js';
 import { Ocean } from './ocean.js'; import { prepareHole } from './blackhole.js';
-import { Crossing, OCEAN } from './crossing.js';
+import { Crossing, OCEAN, WAY } from './crossing.js';
 import { Trail } from './trail.js';
-import { further, ready as compiled, settle, taste } from './worlds/index.js';
+import { further, single, ready as compiled, settle, taste } from './worlds/index.js';
 import { Story } from './story.js';
 import { Motes } from './motes.js'; import { Leaf } from './leaf.js'; import { Quest } from './quest.js';
 import { Sound } from './sound.js';
@@ -33,6 +33,8 @@ patient(THREE.ImageLoader);
 
 const canvas = document.getElementById('view'), t0 = performance.now(), say = (m) => { (window.__log ??= []).push([m, Math.round(performance.now() - t0)]); };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+// The graphics card gave up, mostly for want of memory: once more with less, or the work without the ride
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (document.hidden) { document.addEventListener('visibilitychange', () => location.reload(), { once: true }); return; } died(); setTimeout(() => location.reload(), 400); });
 renderer.debug.checkShaderErrors = !!import.meta.env.DEV; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 1, 10000);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.12, 14000);
@@ -44,20 +46,20 @@ const WANT = new URLSearchParams(location.search).get('level');   // for tests: 
 const CARD = /RTX|RX [5-9]\d{3}|RX 9\d{2}\b|Arc\b.*[AB]\d{3}|Apple M(1 (Pro|Max|Ultra)|[2-9])/i.test(NAME) && !matchMedia('(pointer: coarse)').matches && (!WANT || WANT === 'best') ? 2 : 1; Scatter.room = CARD > 1 ? 1.75 : 1;
 // on a strong card a shadow's edge is felt out with twelve touches instead of five scattered ones: no more dots on petals and leaves
 if (CARD > 1) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment, i = a.indexOf('float phi = interleavedGradientNoise'), k = a.indexOf(') * 0.2;', i); if (i > 0 && k > i) C.shadowmap_pars_fragment = a.slice(0, i) + 'shadow = 0.0; for (int i = 0; i < 12; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 12, 0.7) * radius * 1.15, shadowCoord.z)); shadow /= 12.0;' + a.slice(k + 8); }
-const game = { card: CARD, sound: new Sound(), cull, t: 0, input: { pedal: 0.62, brake: 0, steer: 0, sprint: 0 }, camOff: null, paused: false, q: 1 };
+const game = { card: CARD, lean: LEAN, sound: new Sound(), cull, t: 0, input: { pedal: 0.62, brake: 0, steer: 0, sprint: 0 }, camOff: null, paused: false, q: 1 };
 const story = (game.story = new Story(game)); let part = 0; const did = (n = 1, text) => story.load((part += n) / 54, text);
 async function start() {
   const draco = new DRACOLoader().setDecoderPath('draco/'), ktx = new KTX2Loader().setTranscoderPath('basis/').detectSupport(renderer), gl = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder), M = {}, names = ['sunflower', 'wild', 'oak', 'blossom', 'poplar', 'rocks', 'props', 'keep', 'island', 'mill', 'roadster', 'hiker', 'astronaut', 'hover', 'wyvern', 'horse', 'stag', 'swan', 'reel'];
   const get = async (names) => Object.fromEntries(await Promise.all(names.map(async (n) => { const f = await gl.loadAsync(`models/${n}.glb`); f.scene.animations = f.animations; return [n, f.scene]; }))); game.get = get;
-  const deep = () => Promise.all([...['lander', 'habitat', 'rover', 'satellite', 'rocket', 'manta'].map(async (n) => { const f = await gl.loadAsync(`models/${n}.glb`); M[n] = f.scene; M[n].animations = f.animations; }), new THREE.TextureLoader().loadAsync('tex/stars.webp')]);
+  const deep = (N = M) => Promise.all([...['lander', 'habitat', 'rover', 'satellite', 'rocket', 'manta'].map(async (n) => { const f = await gl.loadAsync(`models/${n}.glb`); N[n] = f.scene; N[n].animations = f.animations; }), new THREE.TextureLoader().loadAsync('tex/stars.webp')]);
   const small = firstLevel() > 1; let alps;
   await Promise.all([loadTextures(null, small), ...names.map(async (n) => { const f = await gl.loadAsync(`models/${n}.glb`); M[n] = f.scene; M[n].animations = f.animations; did(); }), loadRange('alps', small).then((r) => { alps = r; })]);
   say('loaded'); const sea = deep(); sea.catch(() => 0);                                     // the ocean planet waits until the valley is here: on a slow line the title comes sooner
   await tick(6, 'Raising the Dolomites'); const trees = plantTrees(); buildGround(scene, trees); game.hills = buildRange(scene, alps, { r0: 590, r1: 8600, x: -20, z: -170, haze: 0.52, green: true, shape: (h, r) => lerp(Math.min(h, 14), h, smooth(740, 1150, r)) }); say('ground'); await tick(4, 'Planting the sunflowers');
   const sky = await buildSky(scene, renderer); await tick(0); const flora = new Flora(scene, M, trees); await tick(0); const places = new Places(scene, M), lake = new Lake(scene, places.falls.feet), rider = new Rider(scene, M), hover = rider.bring('hover', M.hover), dragon = new Dragon(scene, M), beasts = new Beasts(scene, M, flora.stones), motes = new Motes(scene), leaf = (game.leaf = new Leaf(scene)), post = new Post(renderer); say('built'); await tick(8, 'Waking the dragon');
-  Object.assign(game, { setLevel: (l) => { setLevel(l); resize(); }, cross: null, scene, camera, renderer, sky, flora, places, lake, rider, dragon, beasts, motes, post, sun, U, at, height, STEPS, trees, THREE });
+  game.lost = lose; Object.assign(game, { setLevel: (l) => { setLevel(l); resize(); }, cross: null, scene, camera, renderer, sky, flora, places, lake, rider, dragon, beasts, motes, post, sun, U, at, height, STEPS, trees, THREE });
   game.way = valleyWay(trees); game.trail = new Trail(); game.quest = new Quest(game, M.reel); game.cross = new Crossing(game); setLevel(firstLevel()); resize(); game.passes = post.prepare(); addEventListener('resize', resize); rider.update(1 / 60, game.input, 0); for (const k in flora.sets) flora.sets[k].warm = true; follow(1, true); camera.updateMatrixWorld(true); fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); flora.update(camera, fr, 1); const roomy = /nopack/.test(location.search); if (!roomy) game.packed = pack(scene); if (game.level > 2) await slim(); say('planted'); await compiled(game, scene); say('compiled'); await tick(8, 'Letting the light in'); await settle(game, { scene }, true); shades(); say('settled'); step(0); say('step'); renderer.getContext().finish(); for (const k in flora.sets) flora.sets[k].warm = false; say('first');
-  story.load(1); await tick(0); last = performance.now(); story.begin(); if (/skip/.test(location.search)) { story.ride(); story.t = 20; } renderer.setAnimationLoop(loop); window.__open = true; void hover; await later((await sea.catch(() => deep())).at(-1), M).catch((e) => { console.error('ocean', e); (game.failed ??= {}).ocean = String(e.stack ?? e); game.cross.hold = story.mode === 'title'; }); await import('./worlds/cinema-hobbies.js').then((m) => m.hobbies(game, get)).then(async (h) => { game.hobbies = h; await compiled(game, scene); await taste(game, scene, false); say('hobbies'); }).catch((e) => { console.error('hobbies', e); (game.failed ??= {}).hobbies = String(e.stack ?? e); }); window.__ready = true; const only = new URLSearchParams(location.search).get('worlds'); game.further = further(game, get, only?.split(',')); Promise.resolve(game.further).catch(() => 0).then(() => { if (CARD > 1) game.fineReady = finer(renderer, ['ground', 'bark', 'stone', 'mud', 'asphalt', 'face'], () => !game.cross.now).then(() => say('finer')); return game.fineReady; }).then(() => setTimeout(() => { game.settled = true; }, 3000)); Object.values(import.meta.glob('./surprises.js'))[0]?.().then((m) => m.surprises(game, get)).then((q) => { game.surprises = q; say('surprises'); }).catch((e) => { console.error('surprises', e); (game.failed ??= {}).surprises = String(e.stack ?? e); });
+  story.load(1); await tick(0); last = performance.now(); story.begin(); if (/skip/.test(location.search)) { story.ride(); story.t = 20; } renderer.setAnimationLoop(loop); window.__open = true; void hover; await later((await sea.catch(() => deep())).at(-1), M).catch((e) => { console.error('ocean', e); (game.failed ??= {}).ocean = String(e.stack ?? e); game.cross.hold = story.mode === 'title'; }); await import('./worlds/cinema-hobbies.js').then((m) => m.hobbies(game, get)).then(async (h) => { game.hobbies = h; await compiled(game, scene); await taste(game, scene, false); say('hobbies'); }).catch((e) => { console.error('hobbies', e); (game.failed ??= {}).hobbies = String(e.stack ?? e); }); window.__ready = true; const only = new URLSearchParams(location.search).get('worlds'); game.further = LEAN ? nearby(game, WAY, async (n) => { if (only && !only.split(',').includes(n)) { (game.failed ??= {})[n] = 'left out'; return; } if (n !== 'ocean') return single(game, get, n); try { const N = { ...M }; await later((await deep(N)).at(-1), N, false); } catch (e) { console.error('ocean', e); (game.failed ??= {}).ocean = String(e.stack ?? e); } }) : further(game, get, only?.split(',')); Promise.resolve(game.further).catch(() => 0).then(() => { if (CARD > 1) game.fineReady = finer(renderer, ['ground', 'bark', 'stone', 'mud', 'asphalt', 'face'], () => !game.cross.now).then(() => say('finer')); return game.fineReady; }).then(() => setTimeout(() => { game.settled = true; }, 3000)); if (LEAN < 3) Object.values(import.meta.glob('./surprises.js'))[0]?.().then((m) => m.surprises(game, get)).then((q) => { game.surprises = q; say('surprises'); }).catch((e) => { console.error('surprises', e); (game.failed ??= {}).surprises = String(e.stack ?? e); });
 }
 /** every kind of plant throws its shadow once now, so that no shader is made in the middle of the ride */
 function shades() {
@@ -66,9 +68,9 @@ function shades() {
 }
 const tick = (n, text) => { if (n || text) did(n, text); return new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 /** the second world, and one hidden crossing so that the real one does not stutter */
-async function later(stars, M) {
+async function later(stars, M, first = true) {
   const g = game;
-const x = g.cross, o = (await prepareHole(renderer), Object.assign(stars, { wrapS: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }), await upload(renderer, stars), new Ocean(renderer, M, stars)); await o.light(); g.ocean = o; o.update(1 / 60, 0, g.rider); say('ocean built'); await settle(g, o); say('ocean ready'); await g.passes; x.add('ocean', o, OCEAN); x.hold = true; o.all = true; await g.post.warm(x, step); o.all = false; x.hold = story.mode === 'title'; say('crossing ready');
+const x = g.cross, o = (await prepareHole(renderer), Object.assign(stars, { wrapS: THREE.RepeatWrapping, colorSpace: THREE.SRGBColorSpace, anisotropy: 4 }), await upload(renderer, stars), new Ocean(renderer, M, stars)); await o.light(); g.ocean = o; o.update(1 / 60, 0, g.rider); say('ocean built'); await settle(g, o); say('ocean ready'); await g.passes; x.add('ocean', o, OCEAN); if (!first) return; x.hold = true; o.all = true; await g.post.warm(x, step); o.all = false; x.hold = story.mode === 'title'; say('crossing ready');
 }
 /** a strong card draws this many points and lets the browser shrink them: edges and leaves come out finer than the screen itself */
 const FINE = 3.3;                    // million points
@@ -106,7 +108,7 @@ const MIRROR = [2, 1, 2, 3, 3];
 function shady(g) { if (!g.casters) { g.casters = []; g.scene.traverse((m) => { if (!m.isSkinnedMesh || !m.castShadow) return; let q = m; while (q && q !== g.rider.root) q = q.parent; if (!q) g.casters.push(m); }); } const p = g.camera.position, far = (70 * Math.sqrt(g.lod)) ** 2; for (const m of g.casters) { const e = m.matrixWorld.elements; m.castShadow = (e[12] - p.x) ** 2 + (e[13] - p.y) ** 2 + (e[14] - p.z) ** 2 < far; } }
 // five steps from everything to the essentials: [pixels, samples, plants, distance of detail, mist, contact shading, shadow size, motes]
 const LEVELS = [[1, 4, 1, 1, 1, 1, 2048, 1500], [0.86, 4, 0.9, 0.8, 1, 1, 2048, 1200], [0.74, 2, 0.7, 0.58, 0, 1, 1024, 700], [0.66, 2, 0.60, 0.48, 0, 0, 1024, 400], [0.58, 2, 0.50, 0.40, 0, 0, 1024, 250]], pace = [];
-function firstLevel() { if (WANT) return +WANT || 0; const n = NAME; return /UHD|HD Graphics|SwiftShader|Basic Render/i.test(n) ? 3 : /Iris|Mali|Adreno|PowerVR/i.test(n) || matchMedia('(pointer: coarse)').matches ? 2 : 0; }
+function firstLevel() { if (WANT) return +WANT || 0; if (LEAN > 2) return 3; const n = NAME; return /UHD|HD Graphics|SwiftShader|Basic Render/i.test(n) ? 3 : /Iris|Mali|Adreno|PowerVR/i.test(n) || matchMedia('(pointer: coarse)').matches ? 2 : 0; }
 /** l: 0 to 4. fine: on a strong card level 0 has more of everything. px: a finer or coarser picture than the level asks for */
 function setLevel(l, fine = CARD > 1 && l === 0, px) {
   const g = game, [scale, samples, q, lod, mist, ao, size, motes] = LEVELS[(g.level = clamp(l, 0, LEVELS.length - 1))], map = fine ? 3072 : size; g.fine = fine; g.mirror = 9; g.lake.rt.setSize(...(l > 2 ? [640, 360] : fine ? [1600, 900] : [1024, 576]));

@@ -28,7 +28,7 @@ export class World {
   /** o: { name, from, to, sun: { dir, color, power }, air: { a, b, s, d }, rim, env, sky: { map, az, k, lift, tint, haze } | glsl } */
   constructor(g, o) {
     this.g = g; this.o = o; this.from = o.from; this.to = o.to; this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0xffffff, 1, 10000); this.root = new THREE.Group(); this.scene.add(this.root); this.t = 0; this.wide = o.wide ?? 2.9; this.mistAir = o.mist; this.sunDir = new THREE.Vector3(...o.sun.dir).normalize(); this.near = lay(o.from - 90, o.to + 270); this.swayers = []; this.far = [];
-    const L = (this.light = new SunLight(new THREE.Color(...o.sun.color), o.sun.power)); L.position.copy(this.sunDir); L.castShadow = true; L.shadow.mapSize.set(o.sun.map ?? 2048, o.sun.map ?? 2048); L.shadow.camera.far = o.sun.reach ?? 130; L.shadow.bias = -0.0002; L.shadow.normalBias = 0.014; L.shadow.radius = 2; this.scene.add(L);
+    const L = (this.light = new SunLight(new THREE.Color(...o.sun.color), o.sun.power)); L.position.copy(this.sunDir); L.castShadow = true; { const m = Math.min(o.sun.map ?? 2048, g.lean > 1 ? 1024 : 2048); L.shadow.mapSize.set(m, m); } L.shadow.camera.far = o.sun.reach ?? 130; L.shadow.bias = -0.0002; L.shadow.normalBias = 0.014; L.shadow.radius = 2; this.scene.add(L);
     this.air(null); this.sky(o.sky);
   }
   /** its air, set just before this world is drawn */

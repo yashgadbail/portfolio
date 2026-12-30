@@ -1,4 +1,5 @@
 // The opening, the words on the picture, the cards by the road and the panels. The worlds themselves know nothing of this.
+import { forgive } from './alive.js';
 import './ui.css';
 import { me, cards, work, lines, controls, credits } from './content.js';
 import { lerp, smooth } from './noise.js';
@@ -11,9 +12,9 @@ const link = ([words, url]) => `<a${out(url)}>${words}</a>`, view = document.get
 /** My work, as a page: also what is left when the ride cannot run here */
 const workPage = () => `<p>${me.about}</p><p class="links">${me.links.map(link).join('')}</p>${work.map(([head, list]) => `<h3>${head}</h3><ul class="entries">${list.map((p) => `<li><h4>${p.name}</h4>${p.when ? `<p class="when">${p.when}</p>` : ''}<p>${p.text}</p>${p.tech ? `<p class="when">${p.tech}</p>` : ''}${p.also ? `<p class="links">${link(p.link)}${link(p.also)}</p>` : p.link ? link(p.link) : ''}</li>`).join('')}</ul>`).join('')}`;
 /** no WebGL, or the models did not arrive: his work is still here */
-function rescue(why) { const ui = document.getElementById('ui'), s = el('main', 'sheet on plain', `<h1>${me.name}</h1><p class="why">${why} Here is my work instead.</p>${workPage()}`); ui.replaceChildren(s); view.inert = true; }
+function rescue(why) { const again = !!window.__why; why = window.__why ?? why; const ui = document.getElementById('ui'), s = el('main', 'sheet on plain', `<h1>${me.name}</h1><p class="why">${why} Here is my work instead.</p>${workPage()}`); if (again) { const b = document.createElement('button'); b.type = 'button'; b.className = 'again'; b.textContent = 'Try the ride again'; b.onclick = () => { forgive(); location.reload(); }; s.querySelector('.why').after(b); } ui.replaceChildren(s); view.inert = true; }
 setTimeout(() => { if (!window.__game) rescue('The ride needs WebGL 2, which this browser does not offer.'); }, 0);
-const WAIT = ['', 0, 0, 'The next world is still loading.'];
+const WAIT = ['', 0, 0, 'The next world is still loading.'], COMES = ['', 0, 0, 'That world is loading. You go there as soon as it is ready.'];
 export class Story {
   constructor(game) {
     this.g = game; this.mode = 'load'; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.seen = new Set(); this.press = {}; const ui = (this.ui = document.getElementById('ui')), snd = game.sound;
@@ -88,7 +89,7 @@ export class Story {
     const i = g.input, P = this.press; if (P.brake) { i.brake = 1; i.pedal = 0; i.sprint = 0; this.held = true; } else if (P.sprint) { i.sprint = 1; i.pedal = 1; i.brake = 0; this.held = true; } else if (this.held) { this.held = false; i.brake = i.sprint = 0; i.pedal = 0.62; }
     const touch = ui.classList.contains('touch'), act = !!g.quest?.btn.classList.contains('on'), over = !!x.worlds[x.here]?.panel, home = x.here === 'valley' && !x.now, dragon = touch && home && !act && t > 12 && !(g.dragon?.swoop >= 0); this.nav.classList.add('on'); ui.classList.toggle('over', over);
     this.pads.classList.toggle('on', touch && !over && t > 0.8); this.call.classList.toggle('on', dragon); this.wheel.classList.toggle('on', touch && !act && !dragon && !over && t > 0.8); if (touch) this.wheel.style.setProperty('--turn', (i.steer ?? 0).toFixed(2));
-    const s = r.s, w = x.now?.to && x.now.t > 1.5 ? x.now.to : x.here, l = lines.find((q) => q[0] === w && s >= q[1] && s <= q[2]), told = this.told && (this.told[1] -= dt) > 0 ? this.told : null, now = told ?? (x.waits ? WAIT : l) ?? null; if (now && this.said !== now) { this.line.textContent = told ? told[0] : now[3]; this.say(this.line.textContent); } this.said = now; this.line.classList.toggle('on', !!now);
+    const s = r.s, w = x.now?.to && x.now.t > 1.5 ? x.now.to : x.here, l = lines.find((q) => q[0] === w && s >= q[1] && s <= q[2]), told = this.told && (this.told[1] -= dt) > 0 ? this.told : null, now = told ?? (x.asked && !x.views[x.asked.world] ? COMES : x.waits ? WAIT : l) ?? null; if (now && this.said !== now) { this.line.textContent = told ? told[0] : now[3]; this.say(this.line.textContent); } this.said = now; this.line.classList.toggle('on', !!now);
     const c = cards.find((q) => q.at[0] === w && s >= q.at[1] && s <= q.at[2]) ?? null; if (c && this.shows !== c) { if (this.shows !== null) this.stay = this.seen.has(c) ? 0 : 6.5; show(this.ticket, c); this.ticket.append(this.fold); bake(this.ticket); this.tab.innerHTML = `<span>${c.name}</span>`; this.tab.dataset.look = c.look; this.shows = c; if (!this.seen.has(c)) this.say(`${c.name}. ${c.text}`); this.seen.add(c); }
     // on a phone the card would stand in the way: it stays a few seconds and folds into a small tab, which opens it again. One he has seen before comes as a tab
     const small = ui.classList.contains('tight'), read = this.ticket.contains(document.activeElement); if (c && this.stay > 0 && !read) this.stay -= dt; const full = !!c && (!small || this.stay > 0); this.ticket.classList.toggle('on', full); this.tab.classList.toggle('on', !!c && !full);

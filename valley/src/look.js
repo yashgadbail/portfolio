@@ -51,13 +51,13 @@ float gust(vec2 p){                                                  // bands of
 
 const ROUGH = ['path', 'ground', 'cliff', 'wood', 'bark'];                  // surfaces whose shine was photographed too
 const loader = new THREE.TextureLoader();
-const cache = new Map(), kin = new Map();                                  // the scans, and their copies with another tile size
+const cache = new Map(), kin = new Map(), BASE = new Set();                                  // the scans, and their copies with another tile size
 export async function loadTextures(tick, small) {
   const names = ['stone', 'roof', 'slate', 'clay', 'wood', 'leather', 'bark', 'cliff', 'ground', 'path', 'scan', 'fence'];
   await Promise.all([...names.map((n) => [n, true]), ...names.map((n) => [n + '_n', false]), ...ROUGH.map((n) => [n + '_r', false]), ['sky', true], ['twig', true]].map(async ([n, srgb]) => {
     const t = await loader.loadAsync(`tex/${n}${small && n === 'sky' ? '_s' : ''}.webp`);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 12; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false;
-    cache.set(n, t); tick?.();
+    cache.set(n, t); BASE.add(n); tick?.();
   }));
 }
 /** hands a picture to the graphics card already unpacked. Otherwise the browser unpacks it in the middle of the upload, and everything on screen waits */
@@ -71,6 +71,8 @@ export async function upload(renderer, list) {
   }
 }
 /** more scans, for a world that is still to come */
+/** what only a world that was let go had needed is forgotten here too. keep: what is still in use */
+export function lose(keep) { for (const [n, t] of cache) if (!BASE.has(n) && !keep.has(t) && !keep.has(t.source) && !(kin.get(n) ?? []).some((c) => keep.has(c))) { cache.delete(n); kin.delete(n); } for (const [n, L] of kin) kin.set(n, L.filter((c) => keep.has(c) || BASE.has(n))); }
 export async function moreTextures(names) {
   await Promise.all(names.filter((n) => !cache.has(n)).map(async (n) => { const t = await loader.loadAsync(`tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 12; t.colorSpace = /_[nr]$/.test(n) ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.flipY = false; cache.set(n, t); }));
 }

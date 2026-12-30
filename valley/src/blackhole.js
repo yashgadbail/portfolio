@@ -2,6 +2,7 @@
 // centre a ray aims and how far round it has come, so all of them are solved once into a small table; the glowing gas is
 // then looked up where each ray really meets it: in front, bent over the top, bent below, and as the thin ring of light.
 import * as THREE from 'three';
+import { LEAN } from './lean.js';
 
 const NB = 512, NP = 512, PMAX = 3 * Math.PI + 0.2, BC = 2.598076, BMAX = 40;
 const bOf = (i) => { const q = (i + 0.5) / NB * 2 - 1; return q < 0 ? BC - BC * q * q : BC + (BMAX - BC) * q * q; };
@@ -26,7 +27,7 @@ function paths() {
 /** the gas, unrolled: across it goes once round, upwards from the inner edge to the outer one. Fine threads, clumps, dark lanes */
 let made = null; export async function prepareHole(renderer) { made ??= { path: paths(), gas: await gas(renderer) }; }
 async function gas(renderer) {
-  const rt = new THREE.WebGLRenderTarget(4096, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, anisotropy: 16 }), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const rt = new THREE.WebGLRenderTarget(...(LEAN > 1 ? [2048, 512] : [4096, 1024]), { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, anisotropy: 16 }), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const m = new THREE.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 vU; void main(){ vU = position.xy*0.5+0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: /* glsl */`varying vec2 vU;
     float h(vec2 p){ p = fract(p*vec2(0.1031,0.1137)); p += dot(p, p.yx+33.33); return fract((p.x+p.y)*p.x*7.13); }
     float n(vec2 p, float per){ vec2 i = floor(p), f = p-i; f = f*f*f*(f*(f*6.0-15.0)+10.0); float x0 = mod(i.x, per), x1 = mod(i.x+1.0, per); return mix(mix(h(vec2(x0,i.y)), h(vec2(x1,i.y)), f.x), mix(h(vec2(x0,i.y+1.0)), h(vec2(x1,i.y+1.0)), f.x), f.y); }

@@ -57,7 +57,7 @@ export class Crossing {
   lost(name) { return name !== 'valley' && !this.views[name] && !!this.g.failed?.[name]; }
   /** to any stop on the map: through a hole in the road into another world, or, within this one, while the picture is dark for a moment */
   travel(stop) {
-    const r = this.g.rider, name = stop.world; if (this.now || this.cut) { this.asked = stop; return true; } if (!this.views[name]) return false; this.asked = null; const leg = this.legAt(stop.s); r.stop = undefined; r.rest = false; r.uturn = null;
+    const r = this.g.rider, name = stop.world; if (this.now || this.cut) { this.asked = stop; return true; } if (!this.views[name]) { if (!this.g.lean || this.lost(name)) return false; this.asked = stop; return true; } this.asked = null; const leg = this.legAt(stop.s); r.stop = undefined; r.rest = false; r.uturn = null;
     if (name === this.here) { this.cut = { t: 0, s: stop.s, leg }; this.g.sound?.cue?.('cut', {}); } else { r.v = Math.max(r.v, 3); const way = (LAST + this.pre) * Math.max(5, r.v), from = stop.s - way;                                            // he rides on while the hole opens, so he starts that much earlier and comes out at the stop itself, not past it
       this.start(name, Math.max(4, r.v * 1.1), { s: name === 'valley' ? from : Math.max(from, Math.min(stop.s, WAY[leg][1])), dir: 1, side: 0.5, leg }); this.now.b.aim = stop.s; } return true;
   }

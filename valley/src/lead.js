@@ -3,7 +3,7 @@
 //   l  the sphere at rest, a loop that lasts as long as the ride is still loading
 //   b  through the open frame into the star, until everything is white; the white clears over the valley
 // Between a, l and b the camera stands in the same place, only the lights on the rings travel on. Every change is a short dissolve, at any moment, so nothing has to wait for the end of the loop.
-import { part } from './again.js';
+import { part } from './again.js'; import { crashes } from './alive.js';
 import './lead.css';
 const q = matchMedia('(prefers-reduced-motion: reduce)'), FILL = 'position:absolute;inset:0;width:100%;height:100%;';   // what decides whether the film lies on the page or fills it stands on the elements themselves: it must not depend on a stylesheet that comes late
 const el = (t, c, x = '', css = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; e.style.cssText = css; return e; };
@@ -34,7 +34,9 @@ const film = async () => {
   const kinds = await order(); fill(a, kinds); a.addEventListener('playing', () => { fill(l, kinds); fill(b, kinds); }, { once: true });
   play(a, 900).then(() => setTimeout(go, 500)).catch(plain); setTimeout(go, 4000);   // the ride follows as soon as the picture moves
 };
-box.append(reel, words, skip); document.body.append(box); if (quiet) plain(); else film();
+// it has died on this device again and again, whatever it left out: then the work is shown without the ride, until he asks for it once more
+const tired = crashes() > 2; if (tired) { window.__why = 'The ride needs more memory than this device can give it.'; dead = true; import('./story.js'); }
+else { box.append(reel, words, skip); document.body.append(box); if (quiet) plain(); else film(); }
 skip.onclick = () => { land(); leave(700); };
 /** p 0..1, and what is being made at the moment */
 window.__lead = { at(p, text) { if (!dead && text) words.textContent = text; }, open(then) { due = then; open = true; words.classList.add('off'); if (/skip/.test(location.search)) { land(); dead = true; box.remove(); return; } if (quiet) return plain(); skip.hidden = false; box.classList.add('through'); window.__next?.(); }, fail(text) { words.textContent = text; } };

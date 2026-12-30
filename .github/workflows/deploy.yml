@@ -1,53 +1,81 @@
-name: Deploy to GitHub Pages
+name: Deploy
 
+# A push to main only updates the test page, https://yashgadbail.github.io/portfolio/
+# yashgb.com changes only when somebody starts this by hand with "live" ticked:
+#   gh workflow run deploy.yml -f live=true
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      live:
+        description: Also publish to yashgb.com
+        type: boolean
+        default: false
 
 permissions:
-  contents: write # also force-pushes the built site to the hostinger-deploy branch
-  pages: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  test-page:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: valley
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: valley/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          SITE: https://yashgadbail.github.io/portfolio/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: valley/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
+  # Hostinger pulls the hostinger-deploy branch into the root of yashgb.com by itself
+  live:
+    if: github.event_name == 'workflow_dispatch' && inputs.live
+    needs: test-page
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: valley/package-lock.json
+      - run: npm ci
+        working-directory: valley
+      - run: npm run build
+        working-directory: valley
+        env:
+          SITE: https://yashgb.com/
       - name: Publish build to hostinger-deploy branch
+        working-directory: valley/dist
         run: |
-          cd dist
           git init -b hostinger-deploy
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "build ${{ github.sha }}"
+          git commit -q -m "build ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hostinger-deploy
-      - name: Ping Hostinger deploy webhook (optional)
-        env:
-          HOOK: ${{ secrets.HOSTINGER_WEBHOOK }}
-        run: if [ -n "$HOOK" ]; then curl -fsS "$HOOK" || true; fi
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

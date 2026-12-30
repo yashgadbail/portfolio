@@ -1,0 +1,9 @@
+/* the silent film: a narrow picture, and cards between the scenes */
+#ui .silent { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; z-index: -1; }
+#ui .silent.on { opacity: 1; }
+#ui .silent i { position: absolute; top: 0; bottom: 0; width: max(0px, calc((100vw - 133.4vh) / 2)); background: #060606; }
+#ui .silent i:first-child { left: 0; } #ui .silent i:nth-child(2) { right: 0; }
+#ui .silent .card { position: absolute; inset: 0; display: grid; place-items: center; background: #080807; opacity: 0; transition: opacity .28s; }
+#ui .silent .card.on { opacity: 1; }
+#ui .silent p { box-sizing: border-box; width: min(86vw, 118vh); min-height: min(62vh, 60vw); margin: 0; padding: 6vh 7vw; display: grid; place-items: center; text-align: center; text-wrap: balance; color: #e9e6dc; border: 2px solid #c9c5b8; outline: 1px solid #8b887e; outline-offset: -11px; font: 400 clamp(22px, 4.6vh, 46px)/1.35 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif; }
+@media (prefers-reduced-motion: reduce) { #ui .silent, #ui .silent .card { transition: none; } }

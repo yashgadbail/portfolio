@@ -1,0 +1,86 @@
+// The opening, the words on the picture, the cards by the road and the panels. The worlds themselves know nothing of this.
+import './ui.css';
+import { me, cards, work, lines, controls, credits } from './content.js';
+import { smooth } from './noise.js';
+import { above } from './leaf.js';
+import { show, out } from './cards.js';
+import { Journey } from './map.js';
+const el = (tag, cls, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e; }, button = (cls, html) => { const b = el('button', cls, html); b.type = 'button'; return b; };
+const link = ([words, url]) => `<a${out(url)}>${words}</a>`, view = document.getElementById('view'), wide = matchMedia('(min-width: 1100px) and (min-height: 501px)'), finger = matchMedia('(pointer: coarse)');
+/** My work, as a page: also what is left when the ride cannot run here */
+const workPage = () => `<p>${me.about}</p><p class="links">${me.links.map(link).join('')}</p>${work.map(([head, list]) => `<h3>${head}</h3><ul class="entries">${list.map((p) => `<li><h4>${p.name}</h4>${p.when ? `<p class="when">${p.when}</p>` : ''}<p>${p.text}</p>${p.tech ? `<p class="when">${p.tech}</p>` : ''}${p.also ? `<p class="links">${link(p.link)}${link(p.also)}</p>` : p.link ? link(p.link) : ''}</li>`).join('')}</ul>`).join('')}`;
+/** no WebGL, or the models did not arrive: his work is still here */
+function rescue(why) { const ui = document.getElementById('ui'), s = el('main', 'sheet on plain', `<h1>${me.name}</h1><p class="why">${why} Here is my work instead.</p>${workPage()}`); ui.replaceChildren(s); view.inert = true; }
+setTimeout(() => { if (!window.__game) rescue('The ride needs WebGL 2, which this browser does not offer.'); }, 0);
+export class Story {
+  constructor(game) {
+    this.g = game; this.mode = 'load'; this.t = 0; this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; this.seen = new Set(); this.press = {}; const ui = (this.ui = document.getElementById('ui')), snd = game.sound;
+    this.title = el('div', 'title', `<h1>${me.name}</h1><p>${me.line}<br>${me.ride}</p><div class="go"><button type="button">Start riding</button><span class="orkey">or press the up arrow</span><button type="button" class="plain">See my work</button></div>`);
+    this.nav = el('nav', 'nav', ['Map', 'My work', 'Controls', 'Credits', 'Mute'].map((n) => `<button type="button">${n}</button>`).join('')); this.nav.setAttribute('aria-label', 'Ride');
+    this.left = el('div', 'left'); this.low = el('div', 'low'); this.slot = el('div', 'slot'); this.line = el('p', 'line'); this.ticket = el('section', 'ticket'); this.live = el('p', 'hush'); this.live.setAttribute('role', 'status');
+    this.call = button('call', 'Call the dragon'); this.call.onclick = () => game.dragon?.call(game.rider); this.wheel = el('div', 'wheel', '<span>Drag to steer</span><i></i>'); this.wheel.setAttribute('aria-hidden', 'true'); this.slot.append(this.call, this.wheel);
+    this.pads = el('div', 'pads'); for (const [k, n] of [['brake', 'Brake'], ['sprint', 'Sprint']]) this.pads.append(this.pad(k, n));
+    this.keys = el('p', 'keys', '<b>Left</b> and <b>right</b> steer, also off the road<br><b>Up</b> pedals, <b>Shift</b> sprints, <b>down</b> brakes<br><b>R</b> turns round. More under Controls');
+    // ---- the panels
+    this.map = new Journey(this); this.trip = this.sheet_('Map', '<p class="sum"></p>'); this.trip.append(this.map.el); this.work = this.sheet_('My work', workPage());
+    this.help = this.sheet_('Controls', `<p>He rides on by himself. Steer against the edge of the road to leave it and ride freely through the fields. Near the road he joins it again, in either direction.</p><dl class="how">${controls.map(([what, key, hand]) => `<div${hand ? '' : ' class="nohand"'}><dt>${what}</dt><dd class="bykey">${key}</dd><dd class="byhand">${hand}</dd></div>`).join('')}</dl>`);
+    this.cred = this.sheet_('Credits', `<p>This ride stands on the work of these people. Their models were resized, recoloured and simplified to run in a browser. CC BY 4.0 is the <a${out('https://creativecommons.org/licenses/by/4.0/')}>Creative Commons Attribution licence</a>. Thank you to Poly Haven, Grab3D and Tevy, who give their work away freely.</p><ul class="names">${credits.map(([w, who, u, l]) => `<li><a${out(u)}>${w}</a><br>${who}, ${l}</li>`).join('')}</ul>`);
+    ui.append(this.title, this.nav, this.left, this.ticket, this.low, this.slot, this.pads, this.keys, this.trip, this.work, this.help, this.cred, this.live); this.place(); for (const m of [wide, finger]) m.addEventListener('change', () => this.place()); addEventListener('resize', () => { this.place(); if (this.halt) requestAnimationFrame(() => this.g.step?.(0)); });
+    // ---- buttons. A click with the mouse leaves the keyboard with the ride, so that Space still means what the picture says
+    const [go, see] = this.title.querySelectorAll('button'), [a, w, h, c, m] = this.nav.children, hush = (v) => { snd.mute(v); m.textContent = v ? 'Unmute' : 'Mute'; }; m.textContent = snd.on ? 'Mute' : 'Unmute'; m.onclick = () => { hush(snd.on); snd.start(); }; go.onclick = () => this.ride();
+    for (const [b, s] of [[see, this.work], [a, this.trip], [w, this.work], [h, this.help], [c, this.cred]]) b.onclick = () => this.open(s); for (const b of [this.nav, this.slot, this.low]) b.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+    for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => { if (snd.c || this.mode === 'ride') snd.start(); }); addEventListener('visibilitychange', () => { if (snd.c) document.hidden ? snd.c.suspend() : snd.c.resume(); });
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.hand(true); if (this.sheet && !this.sheet.contains(e.target) && !e.target.closest?.('.lead')) setTimeout(() => this.close(), 0); }, true);
+    addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.code === 'KeyM') hush(snd.on); if (e.key === 'Escape') this.close(); if (e.key === 'Tab') this.trap(e); if (/^(Arrow|Key[WASD]|Shift|Space)/.test(e.code)) this.hand(false);
+      if (/^(Arrow|KeyW)/.test(e.code)) this.down = e.code; if (this.mode === 'title' && this.t > this.due && !this.sheet && (/^(Arrow|Key[WASD])/.test(e.code) || /^(Enter|Space)$/.test(e.code) && !e.target.closest?.('button, a'))) this.ride();
+    });
+    addEventListener('keyup', (e) => { if (e.code === this.down) this.down = null; }); addEventListener('blur', () => { this.down = null; }); const w0 = setInterval(() => { if (window.__open) clearInterval(w0); else if (window.__fail) { clearInterval(w0); rescue('The ride could not be loaded.'); } else if (performance.now() > 14000) this.nav.classList.add('on', 'early'); }, 1000);      // whoever waits long can read meanwhile
+  }
+  // ---- pieces
+  sheet_(name, html) { const s = el('section', 'sheet', `<button type="button" class="shut">Close</button><h2 id="h-${name.replace(/ /g, '')}">${name}</h2>${html}`); s.setAttribute('role', 'dialog'); s.setAttribute('aria-modal', 'true'); s.setAttribute('aria-labelledby', s.querySelector('h2').id); s.inert = true; s.querySelector('.shut').onclick = () => this.close(); return s; }
+  /** a pad that works for as long as a thumb rests on it */
+  pad(key, name) { const b = button('pad', name), set = (v) => { this.press[key] = v; b.classList.toggle('down', !!v); const w = this.g.cross?.worlds[this.g.cross.here]; if (v && key === 'sprint' && w && 'wanted' in w) w.wanted = true; }; b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); set(1); }; for (const n of ['onpointerup', 'onpointercancel', 'onlostpointercapture']) b[n] = () => set(0); b.oncontextmenu = (e) => e.preventDefault(); return b; }
+  /** fingers or keys, whatever was used last */
+  hand(on) { if (this.ui.classList.contains('touch') === on) return; this.isHand = on; this.place(); }
+  /** where things stand: on a large screen the card is bottom left and the prompt in the middle; on phones and tablets the middle is his, everything else keeps to the edges */
+  place(q = this.g.quest) {
+    const u = this.ui, touch = this.isHand ?? finger.matches, W = innerWidth, H = innerHeight, tight = touch || !wide.matches, tall = W < 600 && H > W; u.classList.toggle('touch', touch); u.classList.toggle('tight', tight); u.classList.toggle('tall', tall); const act = q?.btn, put = (p, ...L) => { L = L.filter(Boolean); if (L.some((e, i) => p.children[i] !== e)) p.prepend(...L); };
+    if (tight) put(this.left, q?.hud, this.ticket, tall && this.line); else { put(this.left, q?.hud); if (this.ticket.parentNode !== u) this.left.after(this.ticket); } if (touch) put(this.slot, act); put(this.low, !tall && this.line, !touch && act);
+  }
+  /** for those who listen: one thing at a time, never more often than every four seconds, the newest wins */
+  say(text) { if (!text || text === this.spoken) return; clearTimeout(this.later); this.later = setTimeout(() => { this.live.textContent = this.spoken = text; this.free = performance.now() + 4000; }, Math.max(0, (this.free ?? 0) - performance.now())); }
+  load(p, text) { this.p = Math.max(this.p ?? 0, p); window.__lead?.at(this.p, text); }
+  // ---- panels: while one is open nothing else can be reached, and the ride waits
+  open(s, from) {
+    if (this.sheet === s) return; const a = document.activeElement; if (this.sheet) this.close(true); else this.from = from ?? (a && a !== document.body ? a : view); this.sheet = s; if (s === this.trip) this.chart(); for (const e of [...this.ui.children, view]) e.inert = e !== s && e !== this.live; s.classList.add('on'); this.ui.classList.add('busy'); s.scrollTop = 0;
+    if (this.mode === 'ride' && !this.g.paused) this.g.paused = this.halt = true; s.querySelector('.shut').focus({ preventScroll: true });
+    if (s === this.trip) { this.map.draw(); s.scrollTop = Math.max(0, this.map.el.offsetTop + this.map.y - s.clientHeight * 0.55); this.tick = setInterval(() => this.chart(), 1000); }
+  }
+  close(on) {
+    const s = this.sheet; if (!s) return; clearInterval(this.tick); this.sheet = null; s.classList.remove('on'); for (const e of [...this.ui.children, view]) e.inert = e.classList.contains('sheet'); this.ui.classList.remove('busy'); if (on) return; if (this.halt) this.halt = this.g.paused = false;
+    const f = this.from; (f?.isConnected && f.getClientRects().length && getComputedStyle(f).visibility !== 'hidden' ? f : view).focus({ preventScroll: true });
+  }
+  trap(e) { const s = this.sheet; if (!s) return; const L = [...s.querySelectorAll('a[href], button:not(:disabled)')], a = document.activeElement, i = L.indexOf(a), n = e.shiftKey ? (i <= 0 ? L.length - 1 : -1) : i === L.length - 1 || i < 0 ? 0 : -1; if (n >= 0) { e.preventDefault(); L[n].focus(); } }
+  chart() { const t = this.map.refresh(), p = this.trip.querySelector('.sum'); if (p.textContent !== t) p.textContent = t; }
+  /** a stop on the map was chosen */
+  travel(id) { this.close(); view.focus({ preventScroll: true }); this.told = null; this.g.travel?.(id); }
+  // ---- the ride
+  begin() { this.mode = 'title'; this.t = 0; this.due = window.__lead ? 1e9 : 0; window.__lead?.open((s) => { this.due = this.t + s; }); if (this.calm) this.due = 0; this.g.cross.hold = true; const L = document.querySelector('.lead'); if (L && !L.querySelector('video') && !L.classList.contains('gone')) { this.due = this.t; L.classList.add('gone'); setTimeout(() => L.remove(), 700); } if (!this.sheet) this.nav.classList.remove('on', 'early'); for (const e of [this.pads, this.call, this.wheel, this.ticket, this.line]) e.classList.remove('on'); }
+  ride() { if (this.mode !== 'title') return; this.mode = 'ride'; this.high = this.far ?? 0; this.fell = this.fall ?? 99; if (navigator.userActivation?.isActive ?? true) this.g.sound.start(); this.t = 0; this.title.classList.add('gone'); this.g.cross.hold = false; view.focus({ preventScroll: true }); this.g.quest?.spill(); }
+  /** a line at the bottom, for a few seconds */
+  tell(text, sec) { this.told = [text, sec]; }
+  update(dt) {
+    const g = this.g, r = g.rider, x = g.cross, ui = this.ui; this.t += dt; const t = this.t; if (this.mode === 'load') return;
+    this.lens = this.mode === 'title' ? 1 : 1 - smooth(0, 2.6, t);
+    if (this.mode === 'title') { if (x.here !== 'valley') x.put('valley'); this.fall = this.calm ? 99 : t - this.due; this.far = this.calm ? 0 : above(this.fall); const down = this.calm ? 0.4 : 5.4; this.title.classList.toggle('on', this.fall > down); this.nav.classList.remove('early'); this.nav.classList.toggle('on', this.fall > down + 0.7 || !!this.sheet); if (this.down && !this.sheet && this.fall > 0) this.ride(); return; } this.far = (this.high ?? 0) * (1 - smooth(0, 2.2, t)); this.fall = (this.fell ?? 99) + t;   // he may set off while the camera is still coming down: it finishes its way without a jump
+   
+    // the thumbs have the last word, just before he moves
+    const i = g.input, P = this.press; if (P.brake) { i.brake = 1; i.pedal = 0; i.sprint = 0; this.held = true; } else if (P.sprint) { i.sprint = 1; i.pedal = 1; i.brake = 0; this.held = true; } else if (this.held) { this.held = false; i.brake = i.sprint = 0; i.pedal = 0.62; }
+    const touch = ui.classList.contains('touch'), act = !!g.quest?.btn.classList.contains('on'), over = !!x.worlds[x.here]?.panel, home = x.here === 'valley' && !x.now, dragon = touch && home && !act && t > 12 && !(g.dragon?.swoop >= 0); this.nav.classList.add('on'); ui.classList.toggle('over', over);
+    this.pads.classList.toggle('on', touch && !over && t > 0.8); this.call.classList.toggle('on', dragon); this.wheel.classList.toggle('on', touch && !act && !dragon && !over && t > 0.8); if (touch) this.wheel.style.setProperty('--turn', (i.steer ?? 0).toFixed(2));
+    const s = r.s, w = x.now?.to && x.now.t > 1.5 ? x.now.to : x.here, l = lines.find((q) => q[0] === w && s >= q[1] && s <= q[2]), told = this.told && (this.told[1] -= dt) > 0 ? this.told : null, now = told ?? l ?? null; if (now && this.said !== now) { this.line.textContent = told ? told[0] : l[3]; this.say(this.line.textContent); } this.said = now; this.line.classList.toggle('on', !!now);
+    const c = cards.find((q) => q.at[0] === w && s >= q.at[1] && s <= q.at[2]) ?? null; if (c && this.shows !== c) { show(this.ticket, c); this.shows = c; this.seen.add(c); } if (c && !this.ticket.classList.contains('on')) this.say(`${c.name}. ${c.text}`); this.ticket.classList.toggle('on', !!c);
+    this.keys.classList.toggle('on', !touch && t > 1.2 && t < 11);
+  }
+}

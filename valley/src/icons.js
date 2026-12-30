@@ -1,0 +1,2 @@
+// Small drawings that more than one part of the page uses.
+export const REEL = '<svg viewBox="0 0 28 28" aria-hidden="true"><path fill-rule="evenodd" d="M14 1.5a12.5 12.5 0 1 1 0 25 12.5 12.5 0 0 1 0-25Zm0 10.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z' + [0, 1, 2, 3, 4].map((i) => { const a = i * 1.2566 - 1.5708, x = 14 + 7.4 * Math.cos(a), y = 14 + 7.4 * Math.sin(a); return `M${(x - 2.7).toFixed(2)} ${y.toFixed(2)}a2.7 2.7 0 1 0 5.4 0 2.7 2.7 0 1 0-5.4 0Z`; }).join('') + '"/></svg>';

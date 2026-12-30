@@ -1,0 +1,30 @@
+// Dust and smoke of the red desert. The billows were simulated once and lit from six sides, so the sun and the fire of the rocket can light them from anywhere.
+import * as THREE from 'three';
+import { NOISE, quad } from './base.js';
+import { U, HAZE_G, tex } from '../look.js';
+const SIX = /* glsl */`vec3 toward(vec3 l, vec2 cs, mat3 V){ vec3 e = V*l; return vec3(cs.x*e.x+cs.y*e.y, -cs.y*e.x+cs.x*e.y, e.z); }`;
+export class Smoke {
+  constructor(parent, n, { color = [0.62, 0.42, 0.29], order = 6 } = {}) {
+    for (const k of ['mars-smoke-a', 'mars-smoke-b']) { const t = tex(k); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
+    this.n = n; this.i = 0; const g = quad(), at = (k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }; this.a = at('iA'); this.b = at('iB'); this.c = at('iC'); for (let i = 0; i < n; i++) this.a.array[i * 4 + 3] = -9999;
+    this.u = { uNow: { value: 0 }, tA: { value: tex('mars-smoke-a') }, tB: { value: tex('mars-smoke-b') }, uSunO: U.uSunO, uHa: U.uHa, uHb: U.uHb, uHs: U.uHs, uHd: U.uHd, uC: { value: new THREE.Color(...color) }, uSun: { value: new THREE.Color(2, 1.6, 1.2) }, uSky: { value: new THREE.Color(0.6, 0.42, 0.3) }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) } };
+    const m = (this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.u,
+      vertexShader: `attribute vec4 iA, iB, iC; uniform float uNow; uniform vec3 uSunO; uniform vec4 uFire; varying vec2 vQ; varying float vK, vAl, vF; varying vec3 vP, vS, vG; ${SIX}
+        void main(){ float t = uNow-iA.w, k = t/iB.w; if (k < 0.0 || k > 1.0){ gl_Position = vec4(2.0,2.0,2.0,1.0); return; } vec3 p = iA.xyz+iB.xyz*(1.0-exp(-t*0.85))/0.85+vec3(0.0,t*0.35,0.0); float size = mix(iC.x, iC.y, 1.0-exp(-k*2.6)), a = iC.z*6.283+(fract(iC.z*7.3)-0.5)*k*1.6; vec2 cs = vec2(cos(a), sin(a));
+          vec3 w = (modelMatrix*vec4(p,1.0)).xyz; vec4 v = viewMatrix*vec4(w,1.0); mat3 V = mat3(viewMatrix); vS = toward(uSunO, cs, V); vec3 f = (modelMatrix*vec4(uFire.xyz,1.0)).xyz-w; float fl = length(f); vG = toward(f/max(fl,1e-3), cs, V); vF = uFire.w/(1.0+fl*fl*0.00055); v.xy += mat2(cs.x,cs.y,-cs.y,cs.x)*position.xy*size; vQ = position.xy; vK = k; vP = w; vAl = iC.w*smoothstep(0.0,0.05,k)*pow(1.0-k,1.25)*smoothstep(size*0.15+0.5,size*0.75+3.0,-v.z); gl_Position = projectionMatrix*v; }`,
+      fragmentShader: `varying vec2 vQ; varying float vK, vAl, vF; varying vec3 vP, vS, vG; uniform sampler2D tA, tB; uniform vec3 uC, uSun, uSky, uSunO; ${HAZE_G}
+        float six(vec3 l, vec4 a, vec3 b){ vec3 q = l*l; return q.x*(l.x > 0.0 ? a.r : b.r)+q.y*(l.y > 0.0 ? a.g : b.g)+q.z*(l.z > 0.0 ? b.b : a.b); }
+        void main(){ float f = 2.0+pow(vK,0.75)*28.9, i0 = floor(f), m = f-i0, i1 = min(i0+1.0,31.0); vec2 c = clamp(vec2(vQ.x,-vQ.y)*0.5+0.5, 0.012, 0.988); vec2 u0 = (vec2(mod(i0,8.0),floor(i0/8.0))+c)/vec2(8.0,4.0), u1 = (vec2(mod(i1,8.0),floor(i1/8.0))+c)/vec2(8.0,4.0);
+          vec4 a = mix(texture2D(tA,u0), texture2D(tA,u1), m); float al = a.a*vAl*smoothstep(1.0,0.86,max(abs(vQ.x),abs(vQ.y))); if (al < 0.003) discard; vec3 b = mix(texture2D(tB,u0).rgb, texture2D(tB,u1).rgb, m);
+          vec3 li = uSun*six(vS,a,b)*1.25+uSky*(0.45*a.g+0.18*(a.r+b.r+b.b))+vec3(1.0,0.45,0.14)*vF*pow(six(vG,a,b),1.4); vec3 col = uC*li; vec3 w = vP-cameraPosition; float d = length(w); col = mix(col, hazeG(w/d), hazeAmtG(d*0.6, cameraPosition.y, w.y*0.6)); gl_FragColor = vec4(col, al); }` }))); m.frustumCulled = false; m.renderOrder = order; parent.add(m);
+  }
+  emit(x, y, z, vx, vy, vz, life, s0, s1, alpha = 0.9) { const k = this.i * 4; this.a.array.set([x, y, z, this.u.uNow.value], k); this.b.array.set([vx, vy, vz, life], k); this.c.array.set([s0, s1, Math.random(), alpha], k); this.i = (this.i + 1) % this.n; this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true; }
+  clear() { for (let i = 0; i < this.n; i++) this.a.array[i * 4 + 3] = -9999; this.a.needsUpdate = true; }
+}
+/** a tall thin whirl of dust that walks over the plain, seen from afar */
+export function devil(parent, high, wide) {
+  const u = { uTime: U.uTime, uSunO: U.uSunO, uHa: U.uHa, uHb: U.uHb, uHs: U.uHs, uHd: U.uHd, uSun: { value: new THREE.Color(2, 1.6, 1.2) }, k: { value: 1 } }, m = new THREE.Mesh(new THREE.PlaneGeometry(2, 1, 1, 24).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: u,
+    vertexShader: `varying vec2 vU; varying vec3 vP; uniform float uTime; void main(){ vec3 c = modelMatrix[3].xyz, r = normalize(cross(vec3(0.0,1.0,0.0), cameraPosition-c)); float h = position.y; vec3 p = c+vec3(0.0,h*${high.toFixed(1)},0.0)+r*position.x*${(wide * 3.2).toFixed(1)}; p.x += h*h*${(high * 0.10).toFixed(1)}*sin(uTime*0.21+h*2.2)+h*${(high * 0.05).toFixed(1)}*sin(uTime*0.53+h*5.0); vU = vec2(position.x*3.2, h); vP = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.0); }`,
+    fragmentShader: `varying vec2 vU; varying vec3 vP; uniform float uTime, k; uniform vec3 uSunO, uSun; ${NOISE} ${HAZE_G} void main(){ float h = vU.y, w = 0.34+0.95*pow(h,1.35)+0.9*exp(-h*26.0)+0.10*sin(h*17.0-uTime*0.9), x = vU.x/w; if (abs(x) > 1.0) discard; float a = asin(clamp(x,-1.0,1.0)); float n = fb(vec2((a*1.1-uTime*1.7)/(0.6+h*0.5)*1.3+h*5.0, h*9.0-uTime*0.35)), n2 = fb(vec2((-a*1.1-uTime*1.2)*1.6+h*3.0+9.0, h*14.0-uTime*0.5)); float d = pow(1.0-x*x,0.9)*(0.25+1.25*smoothstep(0.25,0.72,n*0.65+n2*0.4))*smoothstep(1.0,0.45,h)*smoothstep(0.0,0.012,h); vec3 r = normalize(cross(vec3(0.0,1.0,0.0), cameraPosition-vP)); float lit = 0.5+0.5*dot(r,uSunO)*x; vec3 c = vec3(0.60,0.36,0.22)*(uSun*(0.22+0.55*lit*n)+hazeG(vec3(0.0,0.6,0.8))*0.7); vec3 q = vP-cameraPosition; float D = length(q); c = mix(c, hazeG(q/D), hazeAmtG(D,cameraPosition.y,q.y)*0.8); gl_FragColor = vec4(c, clamp(d*0.62*k,0.0,0.9)); }` }));
+  m.frustumCulled = false; m.renderOrder = 5; m.scale.setScalar(1); m.userData.u = u; parent.add(m); return m;
+}

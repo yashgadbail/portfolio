@@ -1,1 +1,0 @@
-export{Qt as MeshoptSimplifier}from"./main-B-S7d4O-.js";

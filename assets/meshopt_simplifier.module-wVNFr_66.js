@@ -1,0 +1,1 @@
+export{v as MeshoptSimplifier}from"./main-4nLeI-cg.js";

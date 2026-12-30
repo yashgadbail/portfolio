@@ -3,13 +3,14 @@
 //   l  the sphere at rest, a loop that lasts as long as the ride is still loading
 //   b  through the open frame into the star, until everything is white; the white clears over the valley
 // Between a, l and b the camera stands in the same place, only the lights on the rings travel on. Every change is a short dissolve, at any moment, so nothing has to wait for the end of the loop.
+import { part } from './again.js';
 import './lead.css';
 const q = matchMedia('(prefers-reduced-motion: reduce)'), FILL = 'position:absolute;inset:0;width:100%;height:100%;';   // what decides whether the film lies on the page or fills it stands on the elements themselves: it must not depend on a stylesheet that comes late
 const el = (t, c, x = '', css = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; e.style.cssText = css; return e; };
 const box = el('div', 'lead', '', 'position:fixed;inset:0;z-index:5;overflow:hidden;background:#000'), reel = el('div', 'reel', '', FILL + 'background:center / cover no-repeat'), words = el('p', '', 'Loading the ride'), skip = el('button', '', 'Skip the opening'), base = new URL('film/', document.baseURI).href;
 const small = Math.max(innerWidth, innerHeight) * devicePixelRatio < 1300 || navigator.connection?.saveData, size = small ? '_s' : ''; words.setAttribute('role', 'status'); skip.hidden = true; skip.type = 'button';
 const WHITE = 4.9, still = `url(${base}hold.webp)`, NEW = ['webm', 'video/webm; codecs="av01.0.08M.10"'], OLD = ['mp4', 'video/mp4; codecs="avc1.640028"']; let due = null, open = false, dead = false, now = null, ride = null, top = 0, quiet = q.matches || /skip/.test(location.search);
-const go = () => { ride ??= import('./main.js').catch((e) => { console.error(e); words.textContent = 'The ride could not be loaded. Please reload the page.'; }); };
+const go = () => { ride ??= part(() => import('./main.js')).catch((e) => { console.error(e); words.textContent = 'The ride could not be loaded. Please reload the page.'; }); };
 const land = () => { due?.(0); due = null; };   // from here on the camera comes down over the valley
 const leave = (ms) => { if (dead) return; dead = true; box.style.transition = `opacity ${ms}ms cubic-bezier(.45,0,.35,1)`; box.style.pointerEvents = 'none'; void box.offsetWidth; box.classList.add('gone'); box.style.opacity = 0; setTimeout(() => { box.remove(); for (const v of reel.querySelectorAll('video')) { v.pause(); v.replaceChildren(); v.load(); } }, ms + 60); };
 /** the first pictures of the ride can hold everything up for a moment: whatever dissolves waits until they are through, or it would be a hard cut */

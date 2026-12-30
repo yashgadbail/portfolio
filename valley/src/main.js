@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { patient } from './again.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SUN, U, HAZE, loadTextures, finer, upload } from './look.js';
 import { buildGround, tiles } from './ground.js';
@@ -28,6 +29,7 @@ import { thin } from './thin.js';
 import { at, crop, height, STEPS } from './land.js';
 import { valleyWay } from './ways.js'; import { STOPS } from './stops.js';
 import { clamp, lerp, smooth } from './noise.js'; import { Scatter } from './scatter.js';
+patient(THREE.ImageLoader);
 
 const canvas = document.getElementById('view'), t0 = performance.now(), say = (m) => { (window.__log ??= []).push([m, Math.round(performance.now() - t0)]); };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });

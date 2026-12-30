@@ -1,4 +1,5 @@
 // The further worlds arrive while he is already riding, one after the other, in the order of the way.
+import { part } from '../again.js';
 import * as THREE from 'three';
 import { pack } from '../pack.js';
 import { thin } from '../thin.js';
@@ -11,7 +12,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r,
 export async function further(g, get, only) {
   for (const name in FURTHER) {
     if (only && !only.includes(name)) continue; if (g.cross.worlds[name]) continue;
-    try { const t0 = performance.now(), m = await FURTHER[name](), w = await m.build(g, get); await settle(g, w); g.cross.add(name, w, m.info); w.quest = m.quest; (window.__log ??= []).push([name + ' ready', Math.round(performance.now() - t0)]); } catch (e) { console.error(name, e); (g.failed ??= {})[name] = String(e.stack ?? e); }
+    try { const t0 = performance.now(), m = await part(FURTHER[name]), w = await m.build(g, get); await settle(g, w); g.cross.add(name, w, m.info); w.quest = m.quest; (window.__log ??= []).push([name + ' ready', Math.round(performance.now() - t0)]); } catch (e) { console.error(name, e); (g.failed ??= {})[name] = String(e.stack ?? e); }
   }
 }
 const tiny = (g) => (g.tiny ??= new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, samples: g.post.samples }));

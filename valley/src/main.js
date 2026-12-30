@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { patient } from './again.js'; import { LEAN, nearby } from './lean.js'; import { died } from './alive.js';
+import { patient } from './again.js'; import { LEAN, nearby } from './lean.js'; import { died } from './alive.js'; import { shadowsWork } from './shade.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SUN, U, HAZE, loadTextures, finer, upload, lose } from './look.js';
 import { buildGround, tiles } from './ground.js';
@@ -34,7 +34,8 @@ patient(THREE.ImageLoader);
 const canvas = document.getElementById('view'), t0 = performance.now(), say = (m) => { (window.__log ??= []).push([m, Math.round(performance.now() - t0)]); };
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 // The graphics card gave up, mostly for want of memory: once more with less, or the work without the ride
-canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (document.hidden) { document.addEventListener('visibilitychange', () => location.reload(), { once: true }); return; } died(); setTimeout(() => location.reload(), 400); });
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (document.hidden) { document.addEventListener('visibilitychange', () => location.reload(), { once: true }); return; } restart(); });
+let over = false; function restart() { if (over) return; over = true; died(); setTimeout(() => location.reload(), 400); }
 renderer.debug.checkShaderErrors = !!import.meta.env.DEV; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xffffff, 1, 10000);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.12, 14000);
@@ -46,6 +47,7 @@ const WANT = new URLSearchParams(location.search).get('level');   // for tests: 
 const CARD = /RTX|RX [5-9]\d{3}|RX 9\d{2}\b|Arc\b.*[AB]\d{3}|Apple M(1 (Pro|Max|Ultra)|[2-9])/i.test(NAME) && !matchMedia('(pointer: coarse)').matches && (!WANT || WANT === 'best') ? 2 : 1; Scatter.room = CARD > 1 ? 1.75 : 1;
 // on a strong card a shadow's edge is felt out with twelve touches instead of five scattered ones: no more dots on petals and leaves
 if (CARD > 1) { const C = THREE.ShaderChunk, a = C.shadowmap_pars_fragment, i = a.indexOf('float phi = interleavedGradientNoise'), k = a.indexOf(') * 0.2;', i); if (i > 0 && k > i) C.shadowmap_pars_fragment = a.slice(0, i) + 'shadow = 0.0; for (int i = 0; i < 12; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 12, 0.7) * radius * 1.15, shadowCoord.z)); shadow /= 12.0;' + a.slice(k + 8); }
+if (LEAN) { const ok = shadowsWork(renderer) && new URLSearchParams(location.search).get('shadow') !== '0'; if (!ok) renderer.shadowMap.enabled = false; say(`shadows ${ok ? 'work' : 'left out'}, the wall is ${shadowsWork.said}`); }
 const game = { card: CARD, lean: LEAN, sound: new Sound(), cull, t: 0, input: { pedal: 0.62, brake: 0, steer: 0, sprint: 0 }, camOff: null, paused: false, q: 1 };
 const story = (game.story = new Story(game)); let part = 0; const did = (n = 1, text) => story.load((part += n) / 54, text);
 async function start() {
@@ -126,10 +128,12 @@ async function slim() { if (game.slim) return; game.slim = true; for (const B of
 const LADDER = CARD > 1 ? [[0, true, FINE], [0, true, 2.6], [0, true, 2.0], [1, false, 2.0], [1, false, 1.5], [2, false, 1.5], [3, false, 1.1], [3, false, 0.8]] : LEVELS.map(([px], i) => [i, false, px]).slice(firstLevel());
 /** Slower than about 45 pictures a second twice in a row: one step down. Fast for nine seconds: one step up. A step that was too much is tried again later, each time after a longer wait */
 const FIXED = !!WANT, again = {}, best = CARD > 1 ? { city: 2 } : {};      // best: the step each world ran well on, so that a heavy one starts there the next time
-let calm = 0, slow = 0, rung = 0, span = 0, was = null;
+let crawl = 0, calm = 0, slow = 0, rung = 0, span = 0, was = null;
 function go(n) { n = Math.max(0, Math.min(n, LADDER.length - 1)); rung = n; calm = slow = 0; pace.length = 0; setLevel(...LADDER[n]); resize(); if (game.level > 2) slim(); }
 function adapt(ms) {
-  if (FIXED || ms > 400 || document.hidden || game.level === undefined) return; const here = game.cross?.here; if (here !== was) { if (was) best[was] = rung; was = here; calm = slow = 0; pace.length = 0; span = 0; const k = best[here]; if (k >= 0 && k !== rung) go(k); return; }
+  if (FIXED || document.hidden || game.level === undefined) return;
+  // one long picture says nothing, five in a row do: then the machine is far too slow for this step. Still so on the lowest one: start again with less, as after a crash
+  if (ms > 400) { crawl++; if (rung < LADDER.length - 1) { if (crawl >= 5) { crawl = 0; go(rung + 2); } } else if (story.mode === 'ride' && crawl >= (game.cross?.now || !game.settled ? 45 : 20)) restart(); return; } crawl = 0; const here = game.cross?.here; if (here !== was) { if (was) best[was] = rung; was = here; calm = slow = 0; pace.length = 0; span = 0; const k = best[here]; if (k >= 0 && k !== rung) go(k); return; }
   pace.push(ms); span += ms; if (pace.length < 60 && !(span > 900 && pace.length > 14)) return; const m = pace.sort((x, y) => x - y)[Math.floor(pace.length * 0.64)], t = performance.now(), busy = game.cross?.now || !game.settled; pace.length = 0; span = 0;
   // not the average: a world that is just being loaded holds up single pictures, and that says nothing about this machine
   if (m > (busy ? 42 : 22.5)) { calm = 0; if (++slow < 2 || rung >= LADDER.length - 1) return; const o = (again[rung] ??= { n: 0, t: 0 }); o.t = t + 30000 * 2 ** Math.min(o.n++, 3); go(Math.min(rung + (m > 44 && !busy ? 2 : 1), LADDER.length - 1)); return; }

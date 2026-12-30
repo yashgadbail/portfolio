@@ -61,11 +61,13 @@ export async function loadTextures(tick, small) {
   }));
 }
 /** hands a picture to the graphics card already unpacked. Otherwise the browser unpacks it in the middle of the upload, and everything on screen waits */
+// Safari's ImageBitmap forgets the colour of see-through points, and leaves get a dark edge: there such a picture goes up as it is
+const APPLE = 'GestureEvent' in globalThis, seeThrough = async (b) => { const h = new Uint8Array(await b.slice(0, 32).arrayBuffer()), kind = String.fromCharCode(...h.subarray(12, 16)); return kind === 'VP8X' ? !!(h[20] & 16) : kind === 'VP8L' && !!(h[24] & 16); };
 export async function upload(renderer, list) {
   const by = new Map(); for (const t of [list].flat()) if (t?.image && !t.isRenderTargetTexture) (by.get(t.source) ?? by.set(t.source, []).get(t.source)).push(t);
   for (const [source, L] of by) {
     const img = source.data; let bmp = null;
-    if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement && /^http/.test(img.src)) { try { bmp = await createImageBitmap(await (await fetch(img.src, { cache: 'force-cache' })).blob(), { imageOrientation: L[0].flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { bmp = null; } }
+    if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement && /^http/.test(img.src)) { try { const blob = await (await fetch(img.src, { cache: 'force-cache' })).blob(); if (!(APPLE && await seeThrough(blob))) bmp = await createImageBitmap(blob, { imageOrientation: L[0].flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { bmp = null; } }
     for (const t of L) { if (bmp) source.data = bmp; renderer.initTexture(t); source.data = img; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); }
     bmp?.close();
   }

@@ -70,12 +70,15 @@ jobs:
         working-directory: valley
         env:
           SITE: https://yashgb.com/
+      # one more commit on top of the last one, never a new history: Hostinger can always pull it, and the build before it stays there as the way back
       - name: Publish build to hostinger-deploy branch
-        working-directory: valley/dist
         run: |
-          git init -b hostinger-deploy
+          git clone -q --depth 1 -b hostinger-deploy "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$RUNNER_TEMP/live"
+          cd "$RUNNER_TEMP/live"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -rq .
+          cp -r "$GITHUB_WORKSPACE/valley/dist/." .
           git add -A
           git commit -q -m "build ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hostinger-deploy
+          git push origin hostinger-deploy

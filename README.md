@@ -76,6 +76,10 @@ npm run build    # writes valley/dist
 | `valley/blender/`, `valley/tools/` | Scripts that prepare models, pictures and the voice |
 | `src/`, `index.html` | My earlier portfolio, an island to walk around |
 
+### Visits
+
+yashgb.com counts how many people ride and how far, as totals per day, without cookies or personal data. `valley/public/riders/totals.php` adds them up, [yashgb.com/riders](https://yashgb.com/riders/) shows them. Copies on other addresses do not count.
+
 ### Publishing
 
 A push to `main` updates the [test page](https://yashgadbail.github.io/portfolio/). yashgb.com only changes when the Deploy workflow is started by hand with "live" ticked.

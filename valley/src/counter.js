@@ -31,7 +31,7 @@ export class Counter {
   get act() { const g = this.g, x = g.cross, B = BOOTHS[x.here], r = g.rider; if (!B || !this.stands?.[x.here] || x.now || g.play?.now) return null; const d = B[0] - r.s; return d < REACH[0] && d > -REACH[1] && Math.abs(r.side - B[1]) < 11 ? 'Get a ticket' : null; }
   action() { this.open(this.g.quest.btn); }
   get code() { return pack(this.g.quest?.won ?? [], this.g.play?.best); }
-  open(from) { this.draw(); this.g.story.open(this.sheet, from); }
+  open(from) { window.__count?.('ticket'); this.draw(); this.g.story.open(this.sheet, from); }
   draw() {
     const { $, g } = this, won = g.quest?.won ?? new Set(), n = won.size, x = g.cross, code = this.code; $('.won').setAttribute('aria-label', `${n} of 6 relics`); [...$('.won').children].forEach((e, i) => e.classList.toggle('on', won.has(REELS[i]))); $('.date').textContent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); $('.code').textContent = code; $('.told').textContent = ''; $('input').value = '';
     $('.state').textContent = n === 6 ? 'You found all six relics. The show can begin.' : n ? `You have ${NUM[n]} of six relics. The show plays without the others too.` : 'You have no relics yet. The show plays anyway.'; $('.show-me').textContent = this.close_() ? 'On to the show' : 'Ride to the show';

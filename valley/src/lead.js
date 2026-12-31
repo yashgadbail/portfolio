@@ -4,7 +4,7 @@
 //   b  the title lights up in front of the star, then the flight goes between its words, through the open frame into the star, until everything is white; the white clears over the valley.
 //      bw has the title in one line, bt stacked for upright screens, b has none: for the few windows that are too narrow for the one and too wide for the other
 // Between a, l and b the camera stands in the same place, only the lights on the rings travel on. Every change is a short dissolve, at any moment, so nothing has to wait for the end of the loop.
-import { part } from './again.js'; import { crashes } from './alive.js'; import { crawl } from './crawl.js'; import { sound } from './overture.js';
+import { part } from './again.js'; import { crashes } from './alive.js'; import { crawl } from './crawl.js'; import { sound } from './overture.js'; import { count } from './count.js';
 import './lead.css';
 const q = matchMedia('(prefers-reduced-motion: reduce)'), FILL = 'position:absolute;inset:0;width:100%;height:100%;';   // what decides whether the film lies on the page or fills it stands on the elements themselves: it must not depend on a stylesheet that comes late
 const el = (t, c, x = '', css = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; e.style.cssText = css; return e; };
@@ -18,6 +18,7 @@ const said = [], tell = () => { const now = performance.now(); for (const [a, b,
 const hush = () => { for (const [e, m, a, , v] of said) if (a > SURE && (m.currentTime ?? 1e9) < a) { m.cancel(); e.remove(); v?.stop(); } };
 const rest = () => { let n = 0; for (const [, m, a, D, v] of said) { const t = (m.currentTime ?? 1e9) - a; if (t >= 0 && t < D) n = Math.max(n, (v ? D - 350 : Math.min(2300, D)) - t); } return n; };
 const quieten = () => { for (const [e] of said) { const o = getComputedStyle(e).opacity; if (+o > 0) e.animate([{ opacity: o }, { opacity: 0 }], { duration: 380, fill: 'forwards' }); } };
+window.__count = count; count('open', matchMedia('(pointer: coarse)').matches && 'phone');
 const go = () => { ride ??= part(() => import('./main.js')).catch((e) => { console.error(e); words.textContent = 'The ride could not be loaded. Please reload the page.'; }); };
 const land = (s = 0) => { due?.(s); due = null; };   // from here on the camera comes down over the valley; s below 0: it is already that many seconds on its way
 const leave = (ms) => { if (dead) return; dead = true; setTimeout(work, ms + 1300); box.style.transition = `opacity ${ms}ms cubic-bezier(.45,0,.35,1)`; box.style.pointerEvents = 'none'; void box.offsetWidth; box.classList.add('gone'); box.style.opacity = 0; setTimeout(() => { box.remove(); for (const v of reel.querySelectorAll('video')) { v.pause(); v.replaceChildren(); v.load(); } }, ms + 60); };

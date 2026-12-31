@@ -15,7 +15,7 @@ export const projects = [
   { name: 'Open Aadmi', text: 'Open administration tools on the web, transparent by default.', tech: 'JavaScript', link: ['Open on GitHub', HUB + '/open-aadmi'] },
 ];
 /** the coffee at the ticket counter. page: the full address of the Buy Me a Coffee page, upi: name@bank as GPay shows it. Anyone can read both. What is empty is not shown */
-export const coffee = { page: '', upi: '' };
+export const coffee = { page: '', upi: 'yashgadbail999@okaxis' };
 /** what the two home pages say about themselves, December 2026 */
 export const products = [
   { name: 'OpenWolfpack', text: 'My biggest creation. AI agents that work together as a pack and do real work for a business.', link: ['studio.mywolf.ai', 'https://studio.mywolf.ai'] },

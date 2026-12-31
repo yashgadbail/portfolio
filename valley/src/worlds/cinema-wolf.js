@@ -5,9 +5,12 @@ import { paint, tex } from '../look.js';
 import { at } from '../land.js';
 import { clamp, lerp, smooth } from '../noise.js';
 import { bite } from '../breath.js';
+import { answering } from './cinema-answer.js';
 
 /** where the first wolf sits, the direction of the moon as the road sees it, and how large it is (half its width, in radians) */
 export const RIDGE = { x: -202.5, z: 26.1, s: 3360 }, NIGHT = 0.88;
+/** where the film scene of the first call begins. While it is still to come, the wolves wait for it */
+export const CALL = 3333;
 const AZ = 0.7 / 57.3, EL = 8.3 / 57.3; export const MOON = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), Math.cos(AZ) * Math.cos(EL)), WIDE = 3.4 / 57.3;
 const p = new THREE.Vector3(), q = new THREE.Vector3(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -109,19 +112,21 @@ export async function wolves(w, g, M, solid) {
   // ---- who calls when: [seconds after the first head goes up, which one]
   const CALLS = [[0, 0], [5.4, 1], [7.7, 2], [9.3, 3], [15.5, 0]], S = { t: -1, i: 0, k: 0, eye: 0, early: false }; w.pack = { list: pack, S, ridge: R };
   const hear = (b, n) => { const y0 = w.root.position.y, o = b.root.position; g.sound?.cue?.('howl', { x: o.x, y: o.y + 1.5 + y0, z: o.z, voice: b.o.voice, again: n > 3, gain: n === 9 ? 1.8 : 1 }); };
-  w.pack.reset = () => { S.t = -1; S.i = 0; S.early = false; for (const b of pack) { b.still(); b.due = undefined; } };
+  w.pack.reset = () => { S.t = -1; S.i = 0; S.early = false; for (const b of pack) { b.still(); b.due = undefined; } w.pack.answer?.reset(); };
+  const film = () => { const D = g.director; return !!D?.on && !D.done.has('cinema-wolf') && D.L.some((q) => q.id === 'cinema-wolf'); }, quietly = answering(w, g);
   w.pack.update = (dt, r, D, off, busy) => {
     const s = r.s, P0 = r.root.position, y0 = r.y0; R.near(cam.position);
     // ---- long before he sees them, one is heard from far away
-    if (!S.early && S.t < 0 && !busy && D > 0 && s > 3247 && s < 3275) { S.early = true; pack[2].howl(); pack[2].due = 9; }
+    if (!S.early && S.t < 0 && !busy && D > 0 && s > 3256 && s < 3284) { S.early = true; pack[2].howl(); pack[2].due = 9; }
     // ---- the call
-    if (S.t < 0 && !busy && s > 3150 && (D > 0 && s > 3309 && s < 3342 || D < 0 && s < 3404 && s > 3376)) { S.t = 0; S.i = 0; }
-    if (S.t >= 0) { S.t += dt; while (S.i < CALLS.length && S.t >= CALLS[S.i][0]) { const n = S.i++, b = pack[CALLS[n][1]]; if (!b) continue; b.howl(); b.due = n; } if (S.t > 30 && (s < 3285 || s > 3425)) w.pack.reset(); } for (const b of pack) if (b.due !== undefined && b.calling > 1.95) { hear(b, b.due); b.due = undefined; }
+    if (S.t < 0 && !busy && s > 3150 && (D > 0 && (film() ? s > CALL + 26 && s < CALL + 46 : s > 3309 && s < 3342) || D < 0 && s < 3404 && s > 3376)) { S.t = 0; S.i = 0; }
+    if (S.t >= 0) { S.t += dt; while (S.i < CALLS.length && S.t >= CALLS[S.i][0]) { const n = S.i++, b = pack[CALLS[n][1]]; if (!b) continue; b.howl(); b.due = n; } if (S.t > 30 && (s < 3285 || s > 3425)) w.pack.reset(); } quietly.update(dt, s, r, !busy && !off && D > 0 && !g.director?.now && g.story?.mode === 'ride'); for (const b of pack) if (b.due !== undefined && b.calling > 1.95) { hear(b, b.due); b.due = undefined; }
     // ---- the wolves themselves, as far as they can be seen
-    const f = Math.tan(cam.fov / 114.6), fx = cam.matrixWorld.elements; for (const b of pack) { const o = b.root.position, dx = o.x - cam.position.x, dz = o.z - cam.position.z, d = Math.hypot(dx, dz), ahead = -(dx * fx[8] + dz * fx[10]) / Math.max(d, 1e-3), tall = 1.1 * b.o.k * 450 / (d * f); b.lod(!small && tall > (b.isNear ? 34 : 42)); b.root.visible = d < 240; if (!b.root.visible || ahead < 0.1 && d > 14 && b.calling < 0) continue; const me = b === first && (b.calling < 0 || b.calling > 7.3) && d < 26 || b !== first && b.calling < 0 && d < 15 && S.t > 0; q.set(P0.x, P0.y - y0 + 1.5, P0.z); b.update(dt, me ? q : null); }
+    const f = Math.tan(cam.fov / 114.6), fx = cam.matrixWorld.elements; for (const b of pack) { const o = b.root.position, dx = o.x - cam.position.x, dz = o.z - cam.position.z, d = Math.hypot(dx, dz), ahead = -(dx * fx[8] + dz * fx[10]) / Math.max(d, 1e-3), tall = 1.1 * b.o.k * 450 / (d * f); b.lod(!small && tall > (b.isNear ? 34 : 42)); b.root.visible = d < 240; if (!b.root.visible || ahead < 0.1 && d > 14 && b.calling < 0) continue; const me = b === first && (b.calling < 0 || b.calling > 7.3) && d < 26 || b !== first && b.calling < 0 && d < 15 && S.t > 0 || quietly.up > 0 && b.calling < 0 && d < 34; q.set(P0.x, P0.y - y0 + 1.5, P0.z); b.update(dt, me ? q : null); }
     // ---- he slows down a little of his own accord, as one does; whoever pedals harder goes on
-    const auto = !busy && !off && D > 0 && g.input.pedal > 0.5 && g.input.pedal < 0.7 && !g.input.sprint; S.k = damp(S.k, auto ? 1 : 0, 1.6, dt); if (S.k > 0.02) { const cap = lerp(9.5, 4.5, smooth(3288, 3311, s) * (1 - smooth(3384, 3402, s))); r.v = Math.min(r.v, lerp(12, cap, S.k) + 0.0); }
-    S.eye = clamp(S.eye + (!calm && !busy && !off && D > 0 && s > 3300 && s < 3342 ? dt / 3.2 : -dt / 2.8), 0, 1);
+    // He takes his time from the moment he comes out of the city, and more so where the wolves are
+    const auto = (!busy || g.cross.now.to === 'cinema') && !g.director?.now && !off && D > 0 && g.input.pedal > 0.5 && g.input.pedal < 0.7 && !g.input.sprint; S.k = damp(S.k, auto ? 1 : 0, 1.6, dt); if (S.k > 0.02) { const cap = lerp(lerp(lerp(5.6, 4.2, smooth(3200, 3244, s)), 9.5, smooth(3402, 3425, s)), 4.4, smooth(3288, 3311, s) * (1 - smooth(3384, 3402, s))), top = lerp(12, cap, S.k); if (r.v > top) r.v = Math.max(top, r.v - 2.6 * dt); }
+    S.eye = clamp(S.eye + (!film() && !calm && !busy && !off && D > 0 && s > 3300 && s < 3342 ? dt / 3.2 : -dt / 2.8), 0, 1);
   };
   /** a longer lens for the moment of the call: the picture closes in on ridge and moon and opens again */
   const m = new THREE.Matrix4(), aim = new THREE.Vector3(), qq = new THREE.Quaternion(); w.pack.lens = (c) => { if (S.eye <= 0) return; const k = S.eye * S.eye * (3 - 2 * S.eye), tall = c.aspect < 1, y0 = w.root.position.y, o = first.root.position; aim.set(o.x - c.position.x, o.y + 1.0 + y0 - c.position.y, o.z - c.position.z).normalize(); v.set(0, 0, -1).applyQuaternion(c.quaternion); aim.lerp(v, tall ? 0.50 : 0.40).normalize(); aim.y = lerp(aim.y, 0.055, 0.55); aim.normalize().add(c.position); m.lookAt(c.position, aim, Y); qq.setFromRotationMatrix(m); c.quaternion.slerp(qq, k); c.fov = lerp(c.fov, tall ? 48 : 33, k); c.updateProjectionMatrix(); };

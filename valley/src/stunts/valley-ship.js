@@ -1,18 +1,25 @@
-// Valley to desert: something the size of a town slides over the sunflowers and looks for him.
+// Valley to desert: something the size of a town slides over the sunflowers and looks for him. Its ray lifts him off the road, and in the air the burning hole takes him.
 import * as THREE from 'three';
 import { U, SUN, paint } from '../look.js';
 import { clamp, lerp, smooth, rng } from '../noise.js';
 import { at, height } from '../land.js';
 import { flock, LIFT } from '../surprises-birds.js';
 
-const LEN = 8.8, CUT = [1.5, 2.6, 5.0, 6.4, 7.9], UP = 185, HALF = 330, LONG = 1150, WELL = -430, V3 = THREE.Vector3;
-const speed = (t) => 7.4 - 0.5 * smooth(1.2, 2.2, t) * smooth(3.4, 2.6, t) + 3.1 * smooth(4.7, 7.2, t);
+// three shots: the bow comes over him, from beside the road; low before him, with the ray behind him; and one from the road ahead, which stays until he is through
+const CUT = [2.8, 5.2], HIT = 5.65, TURN = 6.00, SWALLOW = TURN + 1.32, LEN = TURN + 5.4, HIGH = 4.4, UP = 185, HALF = 330, LONG = 1150, WELL = -430, V3 = THREE.Vector3;
+// the ray holds him nearly still in the air; on the sand he drives on
+const FALL = SWALLOW + 0.04, LAND = FALL + Math.sqrt(HIGH / 4.905);
+const speed = (t) => (7.4 + 2.6 * smooth(3.1, 5.0, t)) * (1 - 0.78 * smooth(HIT - 0.1, HIT + 0.65, t) * smooth(LAND + 0.8, SWALLOW, t));
 // how far he has come after t seconds
 const WAY = (() => { const n = LEN * 240 + 2, D = new Float32Array(n + 1); for (let i = 0; i < n; i++) D[i + 1] = D[i] + speed((i + 0.5) / 240) / 240; return (t) => { const u = clamp(t, 0, LEN) * 240, i = Math.floor(u); return lerp(D[i], D[i + 1] ?? D[i], u - i); }; })();
 /** where he is: every cut may take another piece of the same road, all of it between the sunflowers */
-const PIECE = [1144, 1144 + WAY(CUT[0]), 1168.5, 1177, 1148, 1168];
+const PIECE = [1163.2, 1147, 1160];
 const metre = (t) => { const i = shotOf(t); return PIECE[i] + WAY(t) - (i ? WAY(CUT[i - 1]) : 0); };
 const shotOf = (t) => { let i = 0; while (i < CUT.length && t >= CUT[i]) i++; return i; };
+/** how high he is: the ray draws him up, and when the hole has cut it off he falls. He lands after LAND */
+const lift = (t) => { if (t < SWALLOW + 0.04) return HIGH * smooth(HIT + 0.05, SWALLOW + 0.04, t); const e = t - SWALLOW - 0.04; if (t < LAND) return HIGH - 4.905 * e * e; const q = t - LAND; return -0.13 * Math.sin(q * 12.5) * Math.exp(-q * 5); };
+/** the last shot goes round him: first it stands before him, a little to his right, and rises with him; after the fall it goes round to his back. How far round it is, in radians, and how much of that way is done */
+const ROUND = [SWALLOW + 0.12, LEN - 0.05], done = (t) => smooth(ROUND[0], ROUND[1], t), angle = (t) => { const a = lerp(0.12, 0.30, smooth(HIT, SWALLOW + 0.4, t)); return a + (Math.PI - a) * done(t); };
 
 // ---------- the ship: boxes, and the light on them worked out once. Forward is +z, its lowest deck is at y = 0
 function hull(sunL) {
@@ -62,80 +69,83 @@ const DIRT = /* glsl */`if (diffuseColor.g < 2.0) { vec2 u = abs(vF.y) > 0.5 ? v
 // ---------- the ray
 const unit = (r, open = false) => new THREE.CylinderGeometry(0.55 * r, r, 1, 56, 1, open).translate(0, 0.5, 0);
 function many(list) { const P = [], I = []; for (const g of list) { const k = P.length / 3; P.push(...g.attributes.position.array); for (const i of g.index.array) I.push(i + k); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return g; }
-const SHELLS = [0.80, 0.87, 0.94, 1.0];
+const shells = (n) => Array.from({ length: n }, (_, i) => lerp(0.76, 1, i / (n - 1)));
 /** Light on whatever lies inside the ray, without a lamp: in front of the ray the picture is made brighter, behind it darker again by the same amount. What is left bright is only what stands in it */
-const inside = (side, back, k) => new THREE.ShaderMaterial({ side, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uK: k }, vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: `uniform vec3 uK; void main(){ vec3 k = pow(max(uK, vec3(1.0)), vec3(${(1 / SHELLS.length).toFixed(4)})); gl_FragColor = vec4(${back ? '1.0/k' : 'k'}, 1.0); }` });
+const inside = (side, back, k, n) => new THREE.ShaderMaterial({ side, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uK: k }, vertexShader: 'void main(){ gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }', fragmentShader: `uniform vec3 uK; void main(){ vec3 k = pow(max(uK, vec3(1.0)), vec3(${(1 / n).toFixed(4)})); gl_FragColor = vec4(${back ? '1.0/k' : 'k'}, 1.0); }` });
 
 const _a = new V3(), _b = new V3(), _c = new V3(), _q = new THREE.Quaternion(), _y = new V3(0, 1, 0), WARM = new THREE.Color(1.0, 0.77, 0.50), COLD = new THREE.Color(0.80, 0.93, 1.0);
 
 export const scenes = [{
-  id: 'ship', kind: 'escape', to: 'desert', len: LEN, v: speed, slow: (t) => 1 - 0.55 * smooth(7.98, 8.08, t) * smooth(8.5, 8.4, t), grow: [1140, 1165, 1190],
+  id: 'ship', kind: 'escape', to: 'desert', len: LEN, v: speed, turn: TURN, out: 1.2, hole: () => [metre(SWALLOW) - 1.2, 0.35, 0.05], slow: (t) => 1 - 0.45 * smooth(SWALLOW - 0.42, SWALLOW - 0.1, t) * smooth(LAND - 0.1, LAND - 0.5, t), grow: [1150, 1168, 1190],
   side: (t, side0) => lerp(side0, 0.35, smooth(0, 2, t)),
   async build(g) {
     const root = new THREE.Group(); root.name = 'ship'; const p0 = at(1165, 0, new V3()), h = p0.heading, F = new V3(-Math.sin(h), 0, -Math.cos(h)), yaw = Math.atan2(F.x, F.z), sunL = SUN.clone().applyAxisAngle(_y, -yaw), S = { g, root, F, p0, yaw, lean: g.lean };
     // the ship itself
     const hullM = paint(new THREE.MeshBasicMaterial({ vertexColors: true }), { key: 'ship', vertexPars: 'varying vec3 vP, vF;', transform: 'vP = position; vF = normal;', fragPars: PLATES, color: DIRT }); hullM.defines = { ...hullM.defines, HAZE_K: '0.75' }; S.ship = new THREE.Mesh(hull(sunL), hullM); S.ship.rotation.y = yaw; S.ship.frustumCulled = false; root.add(S.ship);
     S.lens = new THREE.Mesh(new THREE.CircleGeometry(13, 40).rotateX(Math.PI / 2).translate(0, 14, WELL), new THREE.MeshBasicMaterial({ color: 0, fog: false })); S.ship.add(S.lens);
-    // its shadow on the land: a lid close above the field, seen by the shadow map only. The second one has a hole for the ray
+    // its shadow on the land: a lid close above the field, seen by the shadow map only
     const never = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), only = (geo) => { const m = new THREE.Mesh(geo, never), n = Infinity; m.castShadow = true; m.frustumCulled = false; m.onBeforeRender = () => geo.setDrawRange(0, 0); m.onAfterRender = () => geo.setDrawRange(0, n); m.onBeforeShadow = () => geo.setDrawRange(0, n); root.add(m); return m; };
     S.birds = flock('rook', 46, { key: 'lift', where: LIFT, seed: 11, beat: 15, a: (R) => { const w = R() * 6.283, d = 13 * Math.sqrt(R()); return [Math.cos(w) * d, Math.sin(w) * d, 0, 0.42 + 0.07 * R()]; } }); { const u = S.birds.userData.u, q = at(1196, 10, new V3()); u.uG0.value.set(q.x, height(q.x, q.z) + 1.0, q.z, yaw + 0.55); u.uG1.value.set(10, 13, 1.0, 0.06); u.uG2.value.set(0.8, 0, 0, 0); } S.birds.visible = true; root.add(S.birds);
     S.lid = only(new THREE.PlaneGeometry(1600, 900).rotateX(Math.PI / 2).translate(0, 0, -450)); S.lid.rotation.y = yaw;
-    { const s = new THREE.Shape([[-400, -400], [400, -400], [400, 400], [-400, 400]].map(([x, y]) => new THREE.Vector2(x, y))), q = new THREE.Path(); q.absarc(0, 0, 7.5, 0, Math.PI * 2, true); s.holes.push(q); S.gap = only(new THREE.ShapeGeometry(s, 48).rotateX(Math.PI / 2)); }
     // the ray
-    S.k = { value: new V3(1, 1, 1) }; S.ray = new THREE.Group(); const solid = many(SHELLS.map((r) => unit(r))); [S.in, S.out] = [[THREE.FrontSide, false], [THREE.BackSide, true]].map(([s, b], i) => { const m = new THREE.Mesh(solid, inside(s, b, S.k)); m.renderOrder = 5 + i; m.frustumCulled = false; S.ray.add(m); return m; });
-    S.glow = { value: 0 }; const air = new THREE.Mesh(unit(1.0, true), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uG: S.glow, uTime: U.uTime }, vertexShader: 'varying vec3 vN, vV, vW; varying float vH; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vH = position.y; vN = normalize(mat3(modelMatrix)*vec3(normal.x/dot(modelMatrix[0].xyz,modelMatrix[0].xyz), 0.0, normal.z/dot(modelMatrix[2].xyz,modelMatrix[2].xyz))); vV = cameraPosition-w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
-      fragmentShader: `varying vec3 vN, vV, vW; varying float vH; uniform float uG, uTime; ${PLATES.split('float seam')[0].replace('varying vec3 vP, vF;', '')} void main(){ float d = max(dot(normalize(vN), normalize(vV)), 0.0), a = pow(d, 1.35); float n = 0.78+0.44*v2(vec2(vW.x+vW.z, vW.y*0.35-uTime*0.6)*0.35); gl_FragColor = vec4(vec3(0.80,0.92,1.0)*a*n*uG*(0.55+0.75*vH), 1.0); }` })); air.renderOrder = 8; air.frustumCulled = false; S.air = air; S.ray.add(air); root.add(S.ray);
+    S.k = { value: new V3(1, 1, 1) }; S.ray = new THREE.Group(); const n = g.level > 1 ? 5 : 8, solid = many(shells(n).map((r) => unit(r))); [S.in, S.out] = [[THREE.FrontSide, false], [THREE.BackSide, true]].map(([s, b], i) => { const m = new THREE.Mesh(solid, inside(s, b, S.k, n)); m.renderOrder = 5 + i; m.frustumCulled = false; S.ray.add(m); return m; });
+    // the same for the ground alone: it stays bright when he hangs above it
+    S.kLow = { value: new V3(1, 1, 1) }; S.low = new THREE.Group(); [[THREE.FrontSide, false], [THREE.BackSide, true]].forEach(([s, b], i) => { const m = new THREE.Mesh(solid, inside(s, b, S.kLow, n)); m.renderOrder = 5 + i; m.frustumCulled = false; S.low.add(m); }); root.add(S.low);
+    S.glow = { value: 0 }; S.foot = { value: 0 }; const air = (side, much) => new THREE.Mesh(unit(1.0, true), new THREE.ShaderMaterial({ side, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { uG: S.glow, uTime: U.uTime, uY: S.foot }, vertexShader: 'varying vec3 vN, vV, vW; varying float vH; void main(){ vec4 w = modelMatrix*vec4(position,1.0); vW = w.xyz; vH = position.y; vN = normalize(mat3(modelMatrix)*vec3(normal.x/dot(modelMatrix[0].xyz,modelMatrix[0].xyz), 0.0, normal.z/dot(modelMatrix[2].xyz,modelMatrix[2].xyz))); vV = cameraPosition-w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader: `varying vec3 vN, vV, vW; varying float vH; uniform float uG, uTime, uY; ${PLATES.split('float seam')[0].replace('varying vec3 vP, vF;', '')} void main(){ float d = abs(dot(normalize(vN), normalize(vV))), a = pow(d, 1.35)*${much}*smoothstep(${side === THREE.BackSide ? '-1.0, 3.6' : '-9.0, -8.0'}, vW.y-uY); float n = 0.78+0.44*v2(vec2(vW.x+vW.z, vW.y*0.35-uTime*0.6)*0.35); gl_FragColor = vec4(vec3(0.80,0.92,1.0)*a*n*uG*(0.55+0.75*vH), 1.0); }` })); for (const m of [air(THREE.FrontSide, '0.14'), air(THREE.BackSide, '1.7')]) { m.renderOrder = 8; m.frustumCulled = false; S.ray.add(m); } root.add(S.ray);      // most of its light is behind him, so that he stands dark before it
     return S;
   },
   start(S) {
     const g = S.g, L = g.cross.info.valley.look, v = g.cross.views.valley, sun = g.sun; S.keep = { pos: sun.position.clone(), color: sun.color.clone(), power: sun.intensity, far: sun.shadow.camera.far, env: g.scene.environmentIntensity, look: { ...L }, begin: v.begin, air: g.motes.air.visible, cloud: g.motes.cloud.visible, mist: g.post.useMist, up: g.rider.lookUp }; S.rim = new THREE.Color(0.62, 0.44, 0.25); S.rimDir = SUN.clone();
-    const Q = g.scene.getObjectByName('surprises')?.children ?? [], k = Q.findIndex((o) => o.isLine); S.away = k > 2 ? [Q[0], Q[k - 1], Q[k], Q[1], Q[2]] : []; S.was = S.away.map((o) => o.visible);
+    const Q = g.scene.getObjectByName('surprises')?.children ?? [], k = Q.findIndex((o) => o.isLine && !o.isLineSegments); S.away = k > 2 ? [Q[0], Q[k - 1], Q[k], Q[1], Q[2]] : []; S.was = S.away.map((o) => o.visible);
     v.begin = () => { S.keep.begin(); U.uRim.value.copy(S.rim); U.uRimDir.value.copy(S.rimDir); };
   },
-  stop(S, c, cut) {
-    const g = S.g, k = S.keep, sun = g.sun; if (!k) return; sun.position.copy(k.pos); sun.color.copy(k.color); sun.intensity = k.power; sun.shadow.camera.far = k.far; g.scene.environmentIntensity = k.env; const L = g.cross.info.valley.look; for (const n in L) if (!(n in k.look)) delete L[n]; Object.assign(L, k.look); g.cross.views.valley.begin = k.begin; g.motes.air.visible = k.air; g.motes.cloud.visible = k.cloud; if (!cut) dazzle(g, k.begin); g.post.useMist = k.mist; g.rider.lookUp = k.up; S.away.forEach((o, i) => { o.visible = S.was[i]; }); S.keep = null; v0(S);
+  stop(S) {
+    const g = S.g, k = S.keep, sun = g.sun; if (!k) return; for (const w of g.rider.rides.buggy?.wheels ?? []) w.o.position.y = w.r; sun.position.copy(k.pos); sun.color.copy(k.color); sun.intensity = k.power; sun.shadow.camera.far = k.far; g.scene.environmentIntensity = k.env; const L = g.cross.info.valley.look; for (const n in L) if (!(n in k.look)) delete L[n]; Object.assign(L, k.look); g.cross.views.valley.begin = k.begin; g.motes.air.visible = k.air; g.motes.cloud.visible = k.cloud; g.post.useMist = k.mist; g.rider.lookUp = k.up; S.away.forEach((o, i) => { o.visible = S.was[i]; }); S.keep = null; v0(S);
   },
   act(t, a, S) {
-    a.s = metre(t); a.back = 0.95 * smooth(1.25, 1.7, t) * smooth(3.1, 2.65, t) + 0.55 * smooth(5.05, 5.4, t) * smooth(6.2, 5.85, t); S.g.rider.lookUp = -0.34 * smooth(1.45, 1.9, t) * smooth(3.4, 2.8, t) - 0.30 * smooth(5.0, 5.4, t) * smooth(6.3, 5.9, t);
-    const flat = smooth(6.0, 6.5, t), rock = Math.sin(S.g.rider.phase); a.stand = 0.55 * flat; a.duck = 0.5 * flat; a.roll = 0.055 * rock * flat; a.tilt = -0.25 * rock * flat; a.brace = 0.7 * smooth(7.9, 8.3, t);
+    a.s = metre(t); a.up = lift(t); const air = smooth(HIT + 0.05, HIT + 0.45, t) * smooth(LAND + 0.02, LAND - 0.2, t), sway = smooth(HIT + 0.2, SWALLOW, t) * smooth(LAND, SWALLOW + 0.1, t);
+    a.back = 0.6 * smooth(3.0, 3.4, t) * smooth(4.4, 4.0, t) + 0.7 * smooth(HIT + 0.3, HIT + 0.7, t) * smooth(SWALLOW - 0.1, SWALLOW - 0.45, t); S.g.rider.lookUp = -0.32 * smooth(0.7, 1.2, t) * smooth(2.7, 2.2, t) - 0.30 * smooth(3.0, 3.4, t) * smooth(4.5, 4.1, t) - 0.34 * smooth(HIT + 0.3, HIT + 0.7, t) * smooth(SWALLOW, SWALLOW - 0.4, t);
+    const flat = smooth(4.1, 4.7, t) * (1 - air), bike = 1 - smooth(TURN + 1, TURN + 1.6, t), rock = Math.sin(S.g.rider.phase); a.stand = 0.55 * flat * bike + 0.25 * air; a.duck = 0.5 * flat * bike; a.roll = 0.055 * rock * flat * bike + 0.10 * Math.sin((t - HIT) * 2.6) * sway; a.tilt = -0.25 * rock * flat * bike; a.pitch = 0.16 * Math.sin(Math.PI * clamp((t - HIT) / (LAND - HIT))) * smooth(TURN + 1.3, TURN + 0.8, t) - (S.g.rider.pitch ?? 0) * smooth(TURN + 1.2, LAND - 0.05, t) * smooth(LEN, LEN - 1.4, t); a.yaw = -0.14 * sway * Math.sin((t - HIT) * 1.7); a.pedal = 1 - 0.75 * air;
+    // the road in the valley climbs here and the sand is level
+    a.brace = 0.7 * smooth(HIT - 0.25, HIT + 0.1, t) * smooth(TURN + 1.7, TURN + 1.2, t); const q = t - LAND; a.crouch = q > 0 ? 0.12 * Math.exp(-q * 4) : 0;
   },
   update(t, dt, S, c) {
-    S.away.forEach((o, i) => { o.visible = i > 2 && t < CUT[3] && S.was[i]; }); const g = S.g, sun = g.sun, i = shotOf(t), L = g.cross.info.valley.look, K = S.keep.look, him = c.me(0, 0, 0, _c).clone(), F = S.F;
-    // ---- where the ship is: its bow, so many metres ahead of the place where the scene plays
-    const bow = i < 2 ? -400 : i === 2 ? lerp(118, 400, (t - CUT[1]) / (CUT[2] - CUT[1])) : i === 3 ? 250 + 75 * (t - CUT[2]) : 340 + 60 * (t - CUT[3]);
-    S.birds.visible = i === 2 && t > 2.75; S.birds.userData.u.uT.value = Math.max(0, t - 2.75); S.ship.visible = i > 1; S.ship.position.copy(S.p0).addScaledVector(F, bow); S.ship.position.y = S.p0.y + UP;
-    // ---- light
-    const sign = smooth(0.35, 1.9, t), under = i < 2 ? 0 : i === 2 ? smooth(165, 262, bow) : 1, hit = smooth(8.12, 8.34, t);          // first a sign only: the light sinks a little. The cold comes with the ship
-    { const weak = g.level > 1; sun.shadow.camera.far = i < 2 ? S.keep.far : i === 2 ? (weak ? 150 : 240) : i === 3 ? 80 : i === 4 ? 45 : c.tall ? (weak ? 160 : 220) : 110; } S.lid.visible = i >= 2 && i < 5; S.gap.visible = i === 5; g.post.useMist = S.keep.mist && i < 2;
-    if (i < 2) { const az = Math.atan2(SUN.x, SUN.z) - (i ? 0.85 : 0.35 * smooth(0.4, 1.4, t)), el = Math.asin(SUN.y); sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); sun.color.copy(WARM).lerp(COLD, 0.22 * sign); sun.intensity = lerp(S.keep.power, 4.4, sign); }
-    else if (i < 5) { sun.position.copy(SUN); sun.color.copy(WARM).lerp(COLD, 0.22); sun.intensity = i === 2 ? 4.4 : i === 3 ? 1.1 : 0.3; }                   // under the ship all is shade: shadows only close by, and further away the light itself is less
-    else { sun.position.copy(F).multiplyScalar(-0.42).add(_a.set(0.12, 0.9, 0)).normalize(); sun.color.copy(COLD); sun.intensity = 12; }
-    if (i > 1 && !g.renderer.shadowMap.enabled) sun.intensity *= i === 2 ? 1 - 0.85 * under : i === 3 ? 0.6 : i === 4 ? 1 : 0.04 + 0.96 * hit;                    // a device without shadows: the light itself goes
-    g.scene.environmentIntensity = i < 2 ? lerp(S.keep.env, 0.68, sign) : i === 2 ? lerp(0.68, 0.36, under) : i === 5 ? 0.34 + 0.42 * hit : 0.36;
-    const grey = i < 2 ? 0.32 * sign : i === 2 ? lerp(0.32, 1, under) : 1; g.motes.air.visible = i < 2; g.motes.cloud.visible = i < 3 && under < 0.5; L.sat = lerp(K.sat ?? 1, i === 5 ? 0.18 : 0.42, grey); L.contrast = lerp(K.contrast ?? 1, 1.10, grey); L.tint = i === 5 ? [1, 0.96, 1.03] : [lerp(1, 0.93, grey), 1, lerp(1, 1.07, grey)]; L.shafts = (K.shafts ?? 1) * (1 - under); L.exposure = (K.exposure ?? 0.8) * (i >= 3 ? 1.12 : 1) * (1 + 9 * smooth(8.3, 8.78, t) ** 2);
-    S.rim.setRGB(0.62, 0.44, 0.25).multiplyScalar(i === 1 ? 0.6 : 1 - 0.8 * under); S.rimDir.copy(i < 2 ? sun.position : SUN);
+    if (t > TURN) for (const w of S.g.rider.rides.buggy?.wheels ?? []) w.o.position.y = w.r + (w.front ? 0.34 : 0.46) * smooth(TURN + 2.25, TURN + 1.80, t);          // its wheels are drawn in at first, so that the frame is there before them
+    // the flowers that already stand in the sand cannot be seen any more, but their outline would still cut the picture: near him and the lens they lie down
+    if (t > TURN + 1.9 && t < LEN - 0.6) { const k = smooth(TURN + 1.9, TURN + 2.3, t), r = lerp(7, 11, k); c.me(0, 0, 4, _b); S.g.trail.press(_b.x, _b.z, r, k); if (S.g.camera.position.distanceTo(_b) < 30) S.g.trail.press(S.g.camera.position.x, S.g.camera.position.z, 7, k); }
+    S.away.forEach((o, i) => { o.visible = i > 2 && t < CUT[1] && S.was[i]; }); const g = S.g, sun = g.sun, i = shotOf(t), L = g.cross.info.valley.look, K = S.keep.look, F = S.F, m = metre(t) - 1165;
+    // ---- where the ship is: its bow, so many metres ahead of the place where the scene plays. Later its lamp keeps behind him
+    const bow = i === 0 ? lerp(56, 400, t / CUT[0]) : m - WELL - lerp(205, 82, smooth(CUT[0] - 0.6, HIT + 0.3, t)) + 14 * Math.max(0, t - SWALLOW), bird = 0.72;
+    S.birds.visible = i === 0 && t > bird; S.birds.userData.u.uT.value = Math.max(0, t - bird); S.ship.position.copy(S.p0).addScaledVector(F, bow); S.ship.position.y = S.p0.y + UP + 135 * Math.max(0, t - LAND - 0.1) ** 2;        // he got away: it pulls up and leaves
+    // ---- light: under the ship all is shade. Shadows only close by, and further away the light itself is less
+    const under = i ? 1 : smooth(165, 262, bow), sign = i ? 1 : smooth(0, 0.7, t), weak = g.level > 1, home = smooth(TURN + 0.7, TURN + 1.9, t); sun.shadow.camera.far = i ? (i === 1 ? 80 : 45) : weak ? 150 : 240; g.post.useMist = false;
+    sun.position.copy(SUN); sun.color.copy(WARM).lerp(COLD, 0.22 * sign); sun.intensity = i ? lerp(1.1, 0.3, smooth(CUT[0], CUT[1], t)) : lerp(S.keep.power, 4.4, sign); if (!g.renderer.shadowMap.enabled) sun.intensity *= i ? 0.6 : 1 - 0.85 * under;                    // a device without shadows: the light itself goes
+    g.scene.environmentIntensity = i ? 0.36 : lerp(lerp(S.keep.env, 0.68, sign), 0.36, under);
+    const grey = i ? 1 - home : lerp(0.32 * sign, 1, under); g.motes.air.visible = false; g.motes.cloud.visible = i === 0 && under < 0.5; L.sat = lerp(K.sat ?? 1, 0.42, grey); L.contrast = lerp(K.contrast ?? 1, 1.10, grey); L.tint = [lerp(1, 0.93, grey), 1, lerp(1, 1.07, grey)]; L.shafts = (K.shafts ?? 1) * (1 - under); L.exposure = (K.exposure ?? 0.8) * (i ? 1.12 : 1);
+    S.rim.setRGB(0.62, 0.44, 0.25).multiplyScalar(1 - 0.8 * under); S.rimDir.copy(SUN);
     // ---- the shadow of its bow comes over the land. The lid hangs forty metres up, so it is moved along the light by as much
-    if (S.lid.visible) { const edge = i === 2 ? bow - 203 : 600, up = 42; S.lid.position.copy(S.p0).addScaledVector(F, edge); S.lid.position.y = S.p0.y + up; S.lid.position.x += SUN.x / SUN.y * up; S.lid.position.z += SUN.z / SUN.y * up; }
-    // ---- the ray: it searches the field, finds the road, and comes
-    const on = i === 3 ? smooth(5.85, 6.0, t) : i === 4 ? 1 : 0; S.ray.visible = on > 0; S.lens.material.color.setRGB(11, 13, 14).multiplyScalar(i > 3 ? 1 : Math.max(on, 0.004)); 
+    { const edge = i ? 600 : bow - 203, up = 42; S.lid.position.copy(S.p0).addScaledVector(F, edge); S.lid.position.y = S.p0.y + up; S.lid.position.x += SUN.x / SUN.y * up; S.lid.position.z += SUN.z / SUN.y * up; }
+    // ---- the ray: it searches the field, finds the road, comes, and holds him. When he is gone it stays where he was
+    const on = smooth(3.40, 3.55, t); S.ray.visible = on > 0; S.low.visible = false; S.lens.material.color.setRGB(11, 13, 14).multiplyScalar(Math.max(on, 0.004));
     if (S.ray.visible) {
-      const k = i === 4 ? (t - CUT[3]) / (CUT[4] - CUT[3]) : 0, back = i === 3 ? 95 : lerp(74, 15, smooth(0, 1, k) * 0.55 + 0.45 * k), side = i === 3 ? 26 - 26 * smooth(5.9, 6.5, t) : 17 * Math.cos(k * 5.2) * (1 - smooth(0.25, 0.75, k)) + 0.3, m = metre(t) - back; c.at(m, side, 0, _a); S.ship.updateMatrixWorld(); _b.set(0, 14, WELL).applyMatrix4(S.ship.matrixWorld); const src = _b; _c.copy(src).sub(_a); const l = _c.length(); _c.multiplyScalar(1 / l); S.ray.position.copy(_a).addScaledVector(_c, -10); S.ray.quaternion.setFromUnitVectors(_y, _c); S.ray.scale.set(6, l + 10, 6); S.k.value.set(9, 10.5, 11.5).multiplyScalar(on).max(_a.set(1, 1, 1)); S.glow.value = 0.62 * on; S.spot = _a; const near = smooth(60, 12, back) * on; S.rim.lerp(_col.setRGB(0.30, 0.36, 0.40), near); S.rimDir.copy(F).multiplyScalar(-1).add(_y).normalize();
+      const k = clamp((t - 3.4) / (CUT[1] - 3.4)), u = smooth(CUT[1] - 0.15, HIT + 0.22, t), T = Math.min(t, SWALLOW + 0.1), back = i < 2 ? lerp(94, 22, 0.35 * k + 0.65 * smooth(0, 1, k)) : lerp(22, 0.2, u), side = i < 2 ? 22 * Math.cos(k * 6.4) * (1 - smooth(0.30, 0.8, k)) + 0.3 : 0.35; c.at(metre(T) - back, side, 0, _a); S.ship.updateMatrixWorld(); _b.set(0, 14, WELL).applyMatrix4(S.ship.matrixWorld); _c.copy(_b).sub(_a); const l = _c.length(); _c.multiplyScalar(1 / l);
+      S.ray.position.copy(_a).addScaledVector(_c, -10); S.ray.quaternion.setFromUnitVectors(_y, _c); const w = lerp(6, 3.7, smooth(HIT, HIT + 0.6, t)), eye = smooth(HIT - 0.12, HIT + 0.25, t); S.ray.scale.set(w, l + 10, w); S.k.value.set(lerp(9, 2.4, eye), lerp(10.5, 2.8, eye), lerp(11.5, 3.0, eye)).multiplyScalar(on * (0.75 * smooth(TURN + 1.06, TURN + 0.60, t) + 0.25 * smooth(TURN + 1.45, TURN + 1.10, t))).max(_b.set(1, 1, 1)); S.glow.value = 0.55 * on * lerp(1, 0.5, smooth(SWALLOW + 0.2, LAND, t)); S.foot.value = _a.y;
+      const off = smooth(TURN + 1.45, TURN + 0.9, t); S.low.visible = eye > 0 && off > 0; S.low.position.copy(_a); S.low.position.y -= 3; S.low.scale.set(w * 1.52, 3.7, w * 1.52); S.kLow.value.set(1, 1, 1).lerp(_b.set(3.9, 3.9, 4.0), eye * off); const near = smooth(60, 12, back) * on; S.rim.lerp(_col.setRGB(0.30, 0.36, 0.40), near); S.rimDir.copy(F).multiplyScalar(-1).add(_y).normalize();
     }
-    if (S.gap.visible) { const up = 24, d = sun.position, e = lerp(-17, 0.5, smooth(7.85, 8.36, t)); S.gap.position.copy(him).addScaledVector(F, e); S.gap.position.x += d.x / d.y * up; S.gap.position.z += d.z / d.y * up; S.gap.position.y = him.y + up; }
   },
-  cues: [[0.1, 'ship', { len: 9, gain: 0.9 }], [1.3, 'breathin', {}], [2.6, 'drop', { gain: 0.8 }], [5.85, 'beam', { len: 3 }], [6.4, 'heart', { len: 2 }], [6.8, 'riser', { len: 2 }]],
-  music: [[0, 'hush'], [2.6, 'awe'], [5.9, 'chase']],
+  cues: [[0, 'ship', { len: 10.5, gain: 0.9 }], [0.62, 'drop', { gain: 0.8 }], [2.9, 'breathin', {}], [3.40, 'beam', { len: 5.1 }], [4.2, 'heart', { len: 1.5 }], [HIT - 0.05, 'riser', { len: SWALLOW - HIT + 0.35, gain: 0.8 }], [SWALLOW - 0.02, 'drop', { gain: 0.9 }], [LAND, 'land', { size: 1 }]],
+  music: [[0, 'awe'], [3.4, 'chase']],
   shots: [
-    { to: CUT[0], cam(c) { c.me(0.9, 1.25, lerp(6.4, 5.4, c.k), c.p); c.me(-0.1, 0.62, 0.6, c.l); c.f = 38; } },
-    { to: CUT[1], cam(c) { c.me(-1.9, 1.35, lerp(1.7, 1.5, c.k), c.p); c.me(0.1, 1.42, -0.1, c.l); c.f = 34; } },
-    { to: CUT[2], cam(c) { c.at(1165.2, -3.6, 0.62, c.p); c.at(1190, 11.5, lerp(9.5, 14, smooth(0.05, 1, c.k)) + (c.tall ? 5 : 0), c.l); c.f = 62; c.hand = 0.25; } },
-    { to: CUT[3], cam(c) { c.me(0.7, 0.62, lerp(4.7, 4.2, c.k), c.p); c.me(-0.4, 2.9, -4, c.l); c.f = 58; } },
-    { to: CUT[4], cam(c) { c.me(0.1, 0.9, lerp(10.5, 8.2, c.k), c.p); c.me(0.1, c.tall ? 2.4 : 1.82, 0, c.l); c.f = 30; c.shake = 0.006 * c.k; c.blur = 0.4; } },
-    { cam(c, S, t) { c.me(-1.9, 3.1, lerp(5.2, 4.6, c.k), c.p); c.me(0.1, c.tall ? 0.1 : 0.55, -0.3, c.l); c.f = 41; c.shake = 0.012 * smooth(8.1, 8.4, t); c.blur = 0.5; } },
+    { to: CUT[0], cam(c) { c.at(1165.2, -3.6, 0.62, c.p); c.at(1190, 11.5, lerp(9, 14, smooth(0.05, 1, c.k)) + (c.tall ? 5 : 0), c.l); c.f = 62; c.hand = 0.25; } },
+    { to: CUT[1], cam(c) { const k = smooth(0.12, 1, c.k); c.me(lerp(0.8, 0.15, k), lerp(0.62, 0.9, k), lerp(4.6, 8.6, k), c.p); c.me(lerp(-0.4, 0.1, k), lerp(2.9, c.tall ? 2.4 : 1.9, k), lerp(-4, 0, k), c.l); c.f = lerp(58, 33, k); c.shake = 0.005 * k; c.blur = 0.3 * k; } },
+    { cam(c, S, t) {
+      const up = lift(t), e = done(t), a = angle(t), rise = smooth(HIT + 0.05, SWALLOW - 0.35, t), down = smooth(SWALLOW + 0.05, LAND + 0.2, t), r = lerp(lerp(14, 6.2, smooth(CUT[1] - 0.3, HIT + 0.75, t)), c.tall ? 7.4 : 6.1, down);
+      c.me(r * Math.sin(a), lerp(lerp(3.0, HIGH + 2.6, rise), lerp(1.15, 2.4, smooth(0.35, 1, e)), down), r * Math.cos(a), c.p);
+      c.me(0, up + lerp(lerp(1.3, 0.2, rise), lerp(1.6, 1.1, smooth(0.2, 0.6, e)), down), (c.tall ? 1.5 : 3) * smooth(0.4, 1, e), c.l); c.f = lerp(lerp(40, c.tall ? 42 : 50, rise), 50, down); c.low = 0.4; c.shake = 0.010 * smooth(HIT - 0.2, HIT + 0.1, t) * (1 - down) + 0.05 * Math.exp(-Math.max(0, t - LAND) * 7) * (t > LAND);
+    } },
   ],
 }];
 const _col = new THREE.Color();
-/** his eyes need a moment after so much light: the white goes back within half a second. Then nothing of this is left */
-function dazzle(g, begin) { const v = g.cross.views.valley, t0 = g.t; v.begin = () => { begin(); const k = 1 - (g.t - t0) / 0.5; if (k > 0 && k <= 1) g.post.out.uniforms.exposure.value *= 1 + 9 * k * k * k; else v.begin = begin; }; }
-function v0(S) { S.ship.visible = true; S.ray.visible = S.lid.visible = S.gap.visible = S.birds.visible = true; }
+function v0(S) { S.ship.visible = true; S.ray.visible = S.lid.visible = S.birds.visible = true; }
 

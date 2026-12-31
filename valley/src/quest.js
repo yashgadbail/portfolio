@@ -43,7 +43,7 @@ export class Quest {
   got() { const n = this.won.size; this.icons.forEach((e, i) => e.classList.toggle('won', this.won.has(REELS[i]))); this.hud.firstChild.setAttribute('aria-label', `${n} of 6 film reels won`); this.show(n < 6 ? `Reel <b>${NUM[n]} of six</b> is yours.` : 'All six films are back.', 5); this.g.sound?.cue?.('reel', {}); }
   update(dt) {
     const g = this.g, x = g.cross, r = g.rider, on = g.story.mode === 'ride'; this.hud.classList.toggle('on', on);
-    if (on && !x.now && x.here !== this.at) { const first = this.at === null; this.at = x.here; this.left = 0; const home = x.here === 'valley' && (r.s > 400 || this.won.has('valley')), w = OWN[x.here] ?? x.worlds[x.here]?.quest; if (this.roll) this.end(); this.quiet = home; if (w?.goal && !home && !(x.here in OWN && this.won.has(x.here))) this.wait = [first ? 2.4 : 0.8, w.goal]; }
+    if (on && !x.now && x.here !== this.at) { const first = this.at === null; this.at = x.here; this.left = 0; const home = x.here === 'valley' && (x.leg > 0 || this.won.has('valley')), w = OWN[x.here] ?? x.worlds[x.here]?.quest; if (this.roll) this.end(); this.quiet = home; if (w?.goal && !home && !(x.here in OWN && this.won.has(x.here))) this.wait = [first ? 2.4 : 0.8, w.goal]; }
     if (this.wait && (this.wait[0] -= dt) < 0) { this.show(this.wait[1], 8); this.wait = null; }
     if (on && !x.now && !this.roll && !g.director?.now) { if (x.here === 'valley' && r.s > 118 && r.s < 176) this.reel('valley'); if (x.here === 'ocean' && r.s > 616 && r.s < 640) this.reel('ocean'); }
     if (this.owed && on && !x.now && !g.director?.now && !this.roll) this.give(this.owed);

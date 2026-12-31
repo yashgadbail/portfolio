@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, paint, photo, tex, moreTextures } from '../look.js';
-import { at, height, CASTLE } from '../land.js';
+import { at, height, CASTLE, STEPS } from '../land.js';
 import { NOISE } from './base.js';
 import { award } from '../content.js';
 import { clamp, smooth, rng } from '../noise.js';
 
-export const CAMP = 1072, PHOTO = 1156, STAGE = 1750, LOOP = 1920;
+export const CAMP = 1072, PHOTO = 1156, STAGE = 1750, LOOP = STEPS;
 const p = new THREE.Vector3(), v = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 
 /** adds the three places to the valley. get: the loader of the game (names of models without their ending) */

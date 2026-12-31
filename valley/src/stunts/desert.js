@@ -1,19 +1,18 @@
-// The scenes of the red desert: how large and empty it is, the rocket from the ground, and the jump over the broken road with the storm behind him.
+// The scenes of the red desert: how large and empty it is, the rocket from the ground, and the jump over the broken road with the storm behind him, through the hole and into the jungle.
 import * as THREE from 'three';
 import { U, HAZE_G } from '../look.js';
 import { NOISE, breathe } from '../worlds/base.js';
 import { Z } from '../worlds/desert-land.js';
 import { Smoke } from '../worlds/desert-air.js';
-import { info } from '../worlds/desert.js';
 import { at } from '../land.js';
-import { PRE } from '../crossing.js';
+import { PRE, WAY as LEGS } from '../crossing.js';
 import { clamp, lerp, smooth, rng } from '../noise.js';
 
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), p = V3(), q = V3();
 
 // ---------- the jump, worked out beforehand: how fast, how high, how the wheels hang and the springs give way
-const TO = 1770, LEN = 7.3, LIFT = 0.85, RUN = 10, GAP = 12.6, G = 9.81, FRONT = 1.15, REAR = 1.2, JUMP = 4.30;
-const speed = (t) => lerp(13.4, 15.4, smooth(0, 2.6, t)) + 3.0 * smooth(2.9, 4.1, t) - 3.9 * smooth(5.2, 6.9, t);
+const TO = LEGS.find(([w]) => w === 'desert')[2], LEN = 9.2, LIFT = 0.85, RUN = 10, GAP = 12.6, G = 9.81, FRONT = 1.15, REAR = 1.2, JUMP = 5.05;
+const speed = (t) => lerp(13.4, 15.4, smooth(0, 2.6, t)) + 3.0 * smooth(3.4, 4.8, t) - 4.4 * smooth(5.95, 7.7, t);
 const RATE = 240, NT = Math.ceil(LEN * RATE), WAY = new Float32Array(NT + 2); for (let i = 0; i <= NT; i++) WAY[i + 1] = WAY[i] + speed((i + 0.5) / RATE) / RATE;
 const from = (A, t) => { const u = clamp(t, 0, LEN) * RATE, i = Math.min(Math.floor(u), NT); return lerp(A[i], A[i + 1], u - i); }, way = (t) => from(WAY, t);
 const S0 = TO - PRE * speed(LEN) + 0.05 - way(LEN), SG = S0 + way(JUMP);                    // where the scene begins, and the metre at which the ground is torn off
@@ -137,79 +136,100 @@ function clear(w) {
   const none = new THREE.Matrix4().makeScale(0, 0, 0); return (away) => { for (const [m, i, was] of L) { m.setMatrixAt(i, away ? none : was); m.instanceMatrix.needsUpdate = true; } };
 }
 
+// ---------- what nobody can see is not drawn: what lies behind the wall of dust, what the hole has already taken from this world, and what it does not show yet of the next one
+/** every mesh of a world that stays where it is: [mesh, its middle, how far it reaches] */
+function pieces(w) {
+  const L = [], y = w.root.position.y; w.root.updateMatrixWorld(); const dig = (o) => { if (o === w.wreck || o.isSkinnedMesh || o.isLight || o.userData.sun) return; if (o.isMesh && o.frustumCulled) { const b = o.isInstancedMesh ? o.boundingSphere : (o.geometry.boundingSphere ?? (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)); if (b && b.radius > 0) { const c = b.center.clone().applyMatrix4(o.matrixWorld); c.y -= y; L.push([o, c, b.radius * o.matrixWorld.getMaxScaleOnAxis()]); } } for (const k of o.children) dig(k); };
+  for (const o of w.root.children) if (!o.isGroup || o.userData.far === undefined) dig(o); return L;
+}
+function veil(S) {
+  const x = S.g.cross, all = []; if (S.g.noveil) return () => {};
+  for (const [w, hides] of [[S.w, (c, r, cam) => c.x * NX + c.z * NZ + r < S.wall.u.uN.value.z - 48 || r > 700 && (S.t < SHOTS[0] || S.t > SHOTS[1] && S.t < 6.0) || x.now && r < 700 && Math.hypot(c.x - cam.x, c.y - cam.y, c.z - cam.z) + r < x.bare],
+    [x.worlds.jungle, (c, r) => x.now?.to === 'jungle' && x.r < 60 && (r > 700 || Math.hypot(c.x - S.c.x, c.y - S.c.y, c.z - S.c.z) - r > x.r * 1.3 + 9)]]) {
+    if (!w) continue; const own = Object.hasOwn(w, 'sift'), sift = w.sift, L = pieces(w), gone = [], far = new Map(), c0 = V3(); const back = () => { for (const o of gone) o.visible = true; gone.length = 0; };
+    const next = w !== S.w, L0 = w.light.shadow; let n = 0;
+    w.sift = function (cam, lod) {
+      back(); if (next && x.now?.to === 'jungle') {
+        // the middle of the hole is 1.7 metres over the ground: until it reaches down there, it has nothing to show. The first two pictures are drawn in full, so that the cut hides what that costs
+        n++; L0.autoUpdate = x.r > 4; L0.needsUpdate = n % 3 === 0 || n < 3; if (n > 2 && x.r < 1.1) { for (const o of w.root.children) if (o.visible && !o.isLight && !o.getObjectByProperty('isLight', true)) { o.visible = false; gone.push(o); } return; } }
+      sift.call(this, cam, lod); if (x.now) S.c.copy(x.c).applyMatrix4(x.T); const y = w.root.position.y; S.c.y -= y; S.e.copy(cam.position).y -= y; for (const [o, c, r] of L) if (o.visible && hides(c, r, S.e)) { o.visible = false; gone.push(o); }
+      // the plants of the jungle: all of one kind are one mesh. As long as the hole is smaller than the way to the nearest of them, none is needed
+      if (w !== S.w && w.patches && x.now && x.r < 12) { if (!far.size) { c0.copy(S.c); for (const q of w.patches) { let m = 1e9; for (let i = 0; i < q.n; i++) m = Math.min(m, Math.hypot(q.C[i * 4] - c0.x, q.C[i * 4 + 1] - c0.y, q.C[i * 4 + 2] - c0.z) - q.C[i * 4 + 3]); far.set(q, m); } } const R = x.r * 1.3 + 1.5 + c0.distanceTo(S.c); for (const [q, m] of far) if (R < m) for (const o of q.meshes) if (o.visible) { o.visible = false; gone.push(o); } } }; all.push(() => { back(); L0.autoUpdate = true; if (own) w.sift = sift; else delete w.sift; });
+  }
+  return () => { for (const f of all) f(); };
+}
+
 // ---------- light of the escape: the last sun, low and from his right, so that the wall is lit from one side
 const SUNH = HD - 1.60, SUNV = V3(-Math.sin(SUNH), 0.158, -Math.cos(SUNH)).normalize(), SUNC = new THREE.Color(1.0, 0.88, 0.76), SKYC = new THREE.Color(0.150, 0.135, 0.145), sky = new THREE.Color();
 function light(S, t) {
-  // in the last picture the wall closes over him and shuts out the sun. In that dark the scene ends; what comes after it is lit by this world itself
-  const w = S.w, L = w.light, dark = smooth(6.50, 7.12, t), day = 1 - 0.94 * dark, P = 4.6 * day, glow = w.o.air.s, mist = w.o.mist.s; for (let i = 0; i < 3; i++) { glow[i] *= day; mist[i] *= day; for (const n of ['a', 'b']) w.o.air[n][i] *= lerp(1, 0.42, dark); } w.blaze.intensity = lerp(3, w.lampOn * 0.5, dark);
-  w.sunDir.copy(SUNV); L.position.copy(w.sunDir); L.color.copy(SUNC); L.intensity = P; Z.uSunE.value.copy(L.color).multiplyScalar(P / Math.PI); Z.uSkyE.value.copy(SKYC).multiplyScalar(1.35 * lerp(1, 0.55, dark)); w.scene.environmentIntensity = lerp(1.15, 0.62, dark); info.look.exposure = 1.10; info.look.shafts = 0.35 * day; w.dim(S.g.rider);
-  for (const s of S.puffs) { s.u.uSun.value.copy(L.color).multiplyScalar(P * 0.20); s.u.uSky.value.copy(SKYC).multiplyScalar(lerp(1.3, 0.75, dark)); } S.wall.u.uSunC.value.copy(SUNC).multiplyScalar(4.6 * 0.34 * lerp(1, 0.10, dark)); S.wall.u.uSkyC.value.copy(SKYC).multiplyScalar(1.15 * lerp(1, 0.62, dark));
+  const w = S.w, L = w.light, P = 4.6; w.blaze.intensity = 3;
+  w.sunDir.copy(SUNV); L.position.copy(w.sunDir); L.color.copy(SUNC); L.intensity = P; Z.uSunE.value.copy(L.color).multiplyScalar(P / Math.PI); Z.uSkyE.value.copy(SKYC).multiplyScalar(1.35); w.scene.environmentIntensity = 1.15; S.look.exposure = 1.10; S.look.shafts = 0.35; w.dim(S.g.rider);
+  for (const s of S.puffs) { s.u.uSun.value.copy(L.color).multiplyScalar(P * 0.20); s.u.uSky.value.copy(SKYC).multiplyScalar(1.3); } S.wall.u.uSunC.value.copy(SUNC).multiplyScalar(4.6 * 0.34); S.wall.u.uSkyC.value.copy(SKYC).multiplyScalar(1.15);
 }
 /** the storm stands d metres behind him */
-function storm(S, d, t) { const r = S.g.rider, P = r.root.position, u = S.wall.u, B = S.wall.box.position, f = P.x * NX + P.z * NZ - d; u.uN.value.z = f; u.uN.value.w = r.y0; u.uHe.value.set(P.x * NZ - P.z * NX, t < SHOTS[4] ? 0 : 1, smooth(6.50, 7.12, t), 1); u.uS.value = t + 40; const lat = P.x * NZ - P.z * NX; B.set(NX * (f + 5) + NZ * lat, 0, NZ * (f + 5) - NX * lat); }
+function storm(S, d, t) { const r = S.g.rider, P = r.root.position, u = S.wall.u, B = S.wall.box.position, f = P.x * NX + P.z * NZ - d; u.uN.value.z = f; u.uN.value.w = r.y0; u.uHe.value.set(P.x * NZ - P.z * NX, t < SHOTS[1] ? 0 : 1, 0, 1); u.uS.value = t + 40; const lat = P.x * NZ - P.z * NX; B.set(NX * (f + 5) + NZ * lat, 0, NZ * (f + 5) - NX * lat); }
 
-const SHOTS = [1.75, 3.30, 4.20, 5.06, 6.22], BACK = [[0, 1.75, 135, 88], [1.75, 3.3, 60, 32], [3.3, 4.2, 40, 40], [4.2, 5.06, 40, 32], [5.06, 6.22, 38, 30], [6.22, 7.3, 48, 18]];
+/** from 0 to 1 at an even pace, with a soft beginning and end */
+const glide = (u, r = 0.25) => (u < r ? u * u : u < 1 - r ? r * (2 * u - r) : 2 * r * (1 - r) - (1 - u) ** 2) / (2 * r * (1 - r));
+const turnOf = (a) => Math.atan2(Math.sin(a), Math.cos(a)), HE = HD + turnOf(at(S0 + way(LEN), 0, V3()).heading - HD);          // where the road leads when the scene is over
+const SHOTS = [2.0, 4.0], BACK = [[0, 2.0, 135, 84], [2.0, 4.0, 60, 42], [4.0, LEN, 42, 20]], TURN = J.off - 1.10, HOLE = SG + 3.4;          // the hole opens over the gap: he meets it in the air, just after his wheels have left the ground
 const behind = (t) => { const k = BACK.find((b) => t < b[1]) ?? BACK.at(-1); return lerp(k[2], k[3], clamp((t - k[0]) / (k[1] - k[0]))); };
 const SLOW = (t) => 1 - 0.72 * smooth(J.off - 0.02, J.off + 0.07, t) * smooth(J.down - 0.05, J.down - 0.16, t), REAL = (t) => { let s = 0; for (let i = 0; i < t * 100; i++) s += 0.01 / SLOW(i / 100); return s; };          // seconds on his clock, seconds on ours
 export const scenes = [
   {
-    id: 'storm', kind: 'escape', to: 'jungle', len: LEN, v: speed, side: (t, s) => { const x = LINE(S0 + way(t)); return x + s * smooth(2.6, 0, t); },
+    id: 'storm', kind: 'escape', to: 'jungle', len: LEN, turn: TURN, hole: () => [HOLE, LINE(HOLE), 1.7], out: 1.2, v: speed, side: (t, s) => { const x = LINE(S0 + way(t)); return x + s * smooth(2.6, 0, t); },
     slow: SLOW,
     async build(g, w) {
-      const small = g.level > 1 || g.lean > 1, root = new THREE.Group(), S = { g, w, root, puffs: [] }; root.add(tear(w, small)); await breathe(); S.wall = await wall(w, small); root.add(S.wall.box, S.wall.over);
+      const small = g.level > 1 || g.lean > 1, root = new THREE.Group(), S = { g, w, root, puffs: [], look: g.cross.info.desert.look }; root.add(tear(w, small)); await breathe(); S.wall = await wall(w, small); root.add(S.wall.box, S.wall.over);
       const D = (S.dust = new Smoke(root, small ? 114 : 190, { color: [0.62, 0.36, 0.215], order: 6, soft: 0.7 })); S.puffs.push(D); S.pour = pour(w); root.add(S.pour);
       const R = rng(9), j = () => R() - 0.5, born = (K, t, ...a) => { K.u.uNow.value = t; K.emit(...a); }, wheel = (t, k) => { const s = S0 + way(t) - REAR; at(s, LINE(S0 + way(t)) + k * 0.9, p); return p; };
-      const n = small ? 62 : 112; for (let i = 0; i < n; i++) { const t = -0.5 + (i + R()) / n * 6.2; if (t > J.off - 0.03 && t < J.down || t > 5.72) continue; const k = i % 2 ? 1 : -1; wheel(t, k); const h = p.heading, v = speed(t); born(D, t, p.x, w.h(p.x, p.z) + ramp(S0 + way(t) - REAR - SG) * (S0 + way(t) < SG + 2 ? 1 : 0) + 0.15, p.z, -Math.sin(h) * v * 0.16 + j() * 1.4 + Math.cos(h) * k * 0.9, 0.7 + R() * 0.9, -Math.cos(h) * v * 0.16 + j() * 1.4 - Math.sin(h) * k * 0.9, 1.7 + R() * 0.8, 0.5, 2.6 + R() * 1.6, 0.26); }
-      const m = small ? 24 : 40; for (let i = 0; i < m; i++) { const t = J.down + R() * 0.10, k = i % 2 ? 1 : -1; spot(J.at - REAR + j() * 2.4, LINE(SG + J.at) + k * (0.8 + R() * 0.4)); born(D, t, p.x, w.h(p.x, p.z) + 0.15, p.z, FX * (4 + 5 * R()) + RX * k * (3 + 6 * R()), 1.2 + R() * 2.6, FZ * (4 + 5 * R()) + RZ * k * (3 + 6 * R()), 1.3 + R() * 1.1, 0.8, 3.4 + R() * 2.6, 0.62); }
+      const n = small ? 62 : 112; for (let i = 0; i < n; i++) { const t = -0.5 + (i + R()) / n * 5.7; if (t > J.off - 0.03) continue; const k = i % 2 ? 1 : -1; wheel(t, k); const h = p.heading, v = speed(t); born(D, t, p.x, w.h(p.x, p.z) + ramp(S0 + way(t) - REAR - SG) * (S0 + way(t) < SG + 2 ? 1 : 0) + 0.15, p.z, -Math.sin(h) * v * 0.16 + j() * 1.4 + Math.cos(h) * k * 0.9, 0.7 + R() * 0.9, -Math.cos(h) * v * 0.16 + j() * 1.4 - Math.sin(h) * k * 0.9, 1.7 + R() * 0.8, 0.5, 2.6 + R() * 1.6, 0.26); }
       // the first dust of the storm runs past him on both sides
-      const e = small ? 14 : 22; for (let i = 0; i < e; i++) { const t = SHOTS[4] - 0.12 + (i + R()) / e * 0.72, k = i % 2 ? 1 : -1, s = S0 + way(t) - 10 - 4 * R(), x = LINE(S0 + way(t)) + k * (2.6 + 3.6 * R()); at(s, x, p); const h = p.heading, v = 34 + 10 * R(); born(D, t, p.x, w.h(p.x, p.z) + 0.3 + 1.6 * R(), p.z, -Math.sin(h) * v, 0.2 + R() * 1.2, -Math.cos(h) * v, 1.0 + R() * 0.5, 1.6, 6 + R() * 3, 0.34); }
-      const c = small ? 9 : 14; for (let i = 0; i < c; i++) { const t = 7.03 + (i + R()) / c * 0.20, s = S0 + way(t) - 1.6 + 1.6 * R(), x = LINE(S0 + way(t)) + (R() - 0.5) * 3.6; at(s, x, p); const h = p.heading, v = 36 + 10 * R(); born(D, t, p.x, w.h(p.x, p.z) + 0.3 + 1.0 * R(), p.z, -Math.sin(h) * v, 0.3 + R(), -Math.cos(h) * v, 0.9 + R() * 0.4, 1.0, 3.2 + R(), 0.40); }
+      const e = small ? 14 : 22; for (let i = 0; i < e; i++) { const t = SHOTS[1] - 0.10 + (i + R()) / e * 0.95, k = i % 2 ? 1 : -1, s = S0 + way(t) - 10 - 4 * R(), x = LINE(S0 + way(t)) + k * (2.6 + 3.6 * R()); at(s, x, p); const h = p.heading, v = 34 + 10 * R(); born(D, t, p.x, w.h(p.x, p.z) + 0.3 + 1.6 * R(), p.z, -Math.sin(h) * v, 0.2 + R() * 1.2, -Math.cos(h) * v, 1.0 + R() * 0.5, 1.6, 6 + R() * 3, 0.34); }
       S.stones = clear(w); stones(S, w, R); S.prime = () => S.wall.prime(g.renderer, g.camera); return S;
     },
-    start(S) { const w = S.w; S.stones(true); S.wall.on(w.scene); S.ride = S.g.rider.rides.buggy; w.fresh = false; w.lift = Math.max(w.lift, 30); w.rocket.visible = w.fire.visible = false; w.sT = 99; w.k = 0; w.front = -200; w.sky_(1); w.sheet.visible = w.smoke.mesh.visible = false; for (const d of w.devils) d.visible = false; },
+    start(S) { const w = S.w; S.t = 0; S.c = V3(); S.e = V3(); S.bare?.(); S.bare = veil(S); S.stones(true); S.wall.on(w.scene); S.ride = S.g.rider.rides.buggy; w.fresh = false; w.lift = Math.max(w.lift, 30); w.rocket.visible = w.fire.visible = false; w.sT = 99; w.k = 0; w.front = -200; w.sky_(1); w.sheet.visible = w.smoke.mesh.visible = false; for (const d of w.devils) d.visible = false; },
     act(t, a, S) { a.roll = -0.6 * S.g.rider.leanA * smooth(0, 0.6, t) * smooth(LEN, LEN - 0.9, t);
-      a.up = from(J.up, t); a.pitch = from(J.pitch, t); a.back = smooth(1.85, 2.3, t) * smooth(3.25, 2.95, t); a.duck = 0.85 * smooth(3.3, 3.75, t) * smooth(J.down + 0.9, J.down + 0.4, t); a.brace = smooth(J.off + 0.1, J.off + 0.5, t) * smooth(J.down + 0.9, J.down + 0.35, t); a.crouch = 0.6 * smooth(J.down - 0.05, J.down + 0.10, t) * smooth(J.down + 0.6, J.down + 0.2, t); a.sprint = t > 3 && t < 5 ? 1 : 0;
+      a.up = from(J.up, t); a.pitch = from(J.pitch, t); a.back = smooth(0.45, 0.9, t) * smooth(1.9, 1.55, t); a.duck = 0.85 * smooth(3.9, 4.5, t) * smooth(J.down + 0.9, J.down + 0.4, t); a.brace = smooth(J.off + 0.1, J.off + 0.5, t) * smooth(J.down + 0.9, J.down + 0.35, t); a.crouch = 0.6 * smooth(J.down - 0.05, J.down + 0.10, t) * smooth(J.down + 0.6, J.down + 0.2, t); a.sprint = t > 3.4 && t < 5.6 ? 1 : 0;
     },
     update(t, dt, S, c) {
-      const w = S.w; light(S, t); storm(S, behind(t), t); S.dust.u.uNow.value = t; S.pour.material.uniforms.uT.value = t; S.pour.material.uniforms.uK.value = smooth(3.2, 4.6, t); { const h = t > SHOTS[0]; w.wreck.userData.far = h ? 0 : 260; if (h) w.wreck.visible = false; } if (t > J.off && t < J.down + 0.05) w.dust.due = -1; for (const o of S.ride.wheels) { o.o.position.y = o.r + from(o.front ? J.f : J.r, t) + o.o.position.x * S.g.rider.lean.rotation.z * (t < J.off ? 1 : smooth(J.down, J.down + 0.1, t)) * smooth(LEN, LEN - 0.8, t); } S.roll(t);
+      const w = S.w; S.t = t; w.light.shadow.autoUpdate = t < 6.2; light(S, t); storm(S, behind(t), t); S.dust.u.uNow.value = t; S.pour.material.uniforms.uT.value = t; S.pour.material.uniforms.uK.value = smooth(1.8, 4.2, t); { const h = t > SHOTS[0]; w.wreck.userData.far = h ? 0 : 260; if (h) w.wreck.visible = false; } if (t > J.off && t < J.down + 0.05) w.dust.due = -1; for (const o of S.ride.wheels) { o.o.position.y = o.r + from(o.front ? J.f : J.r, t) + o.o.position.x * S.g.rider.lean.rotation.z * (t < J.off ? 1 : smooth(J.down, J.down + 0.1, t)) * smooth(LEN, LEN - 0.8, t); } S.roll(t);
     },
-    stop(S) { const w = S.w; S.stones(false); S.wall.off(w.scene); for (const o of S.ride.wheels) o.o.position.y = o.r; w.wreck.userData.far = 260; w.sheet.visible = w.smoke.mesh.visible = true; for (const d of w.devils) d.visible = true; w.sky_(1); w.weatherNow(); },
-    cues: [[0, 'wall', { len: REAL(6.9) }], [2.85, 'breathin', { gain: 0.7 }], [2.95, 'launch', (S) => ({ of: S.g.rider.root, len: 2 })], [J.off, 'drop', { gain: 0.7 }], [J.down, 'land', (S) => ({ of: S.g.rider.root, size: 1 })], [5.95, 'whoosh', { size: 0.7, pan: 0.3 }]],
-    music: [[0, 'chase'], [J.off, 'hush'], [J.down, 'chase']],
+    stop(S) { const w = S.w; S.bare?.(); S.bare = null; w.light.shadow.autoUpdate = true; S.stones(false); S.wall.off(w.scene); for (const o of S.ride.wheels) o.o.position.y = o.r; w.wreck.userData.far = 260; w.sheet.visible = w.smoke.mesh.visible = true; for (const d of w.devils) d.visible = true; w.sky_(1); w.weatherNow(); },
+    cues: [[0, 'wall', { len: REAL(6.7) }], [3.45, 'breathin', { gain: 0.7 }], [3.55, 'launch', (S) => ({ of: S.g.rider.root, len: 2 })], [J.off, 'drop', { gain: 0.7 }], [J.down, 'land', (S) => ({ of: S.g.rider.root, size: 1 })]],
+    music: [[0, 'chase'], [J.off - 0.05, 'hush'], [J.down + 0.1, 'awe']],
+    // at first the lens waits beyond the gap, then it goes with him through the air, and round him once the storm has burnt away
     shots: [
-      { to: SHOTS[0], cam(c, S, t) { c.at(S0 + 56, 4.6, 0.8, c.p); c.at(S0 + 22, 0, 1.0, c.l); c.l.y += lerp(12, 14, c.k); c.f = 66; } },
-      { to: SHOTS[1], cam(c) { c.me(lerp(2.5, 1.9, c.k), lerp(1.15, 1.35, c.k), lerp(6.6, 4.3, c.k), c.p); c.me(-0.1, 1.42, -1, c.l); c.f = 43; c.shake = 0.010; } },
-      { to: SHOTS[2], cam(c) { c.me(lerp(1.7, 0.8, c.k), lerp(5.4, 3.8, c.k), lerp(-8.4, -6.4, c.k), c.p); c.me(-0.1, lerp(-0.6, -1.2, c.k), 8, c.l); c.f = 54; c.shake = 0.012; c.blur = 0.4; } },
-      { to: SHOTS[3], cam(c, S, t) { spot(edgeB(8) - 1.6, 8.2, c.p); c.p.y = c.floor(c.p.x, c.p.z) + 0.9; c.low = null; const y = c.p.y; c.me(0, 0, 0.2, c.l); c.l.y = y - 0.35 + 0.34 * from(J.up, t); c.f = 52; } },
-      { to: SHOTS[4], cam(c, S, t) { spot(J.at + 21, 2.3, c.p); c.p.y = c.floor(c.p.x, c.p.z) + 0.5; c.me(0, 1.0, 0, c.l); c.f = lerp(30, 40, c.k); c.shake = 0.05 * smooth(0.25, 0, Math.abs(t - J.down - 0.08)); } },
-      { cam(c) { c.me(1.9, 0.62, lerp(6.4, 7.6, c.k), c.p); c.me(-0.7, lerp(2.0, 2.5, c.k), -1, c.l); c.f = 58; c.shake = 0.012; } },
+      { to: SHOTS[0], cam(c) { c.at(S0 + 58, 4.6, 0.8, c.p); c.at(S0 + 22, 0, 1.0, c.l); c.l.y += lerp(12, 14, c.k); c.f = 66; } },
+      { to: SHOTS[1], cam(c) { c.me(lerp(2.6, 0.8, c.k), lerp(6.8, 7.4, c.k), lerp(-10.5, -7.5, c.k), c.p); c.me(-0.1, lerp(-0.4, -0.9, c.k), lerp(11, 7.5, c.k), c.l); c.f = 54; c.shake = 0.012; c.blur = 0.35; } },
+      { cam(c, S, t) {
+        const far = lerp(33, 8.4, smooth(SHOTS[1], J.off + 0.42, t)), by = glide(clamp((t - J.off + 0.13) / (LEN - J.off + 0.13)), 0.4), near = smooth(28, 9, far), mid = Math.sin(Math.PI * by), h = c.r.heading; c.low = lerp(1.15, 0.7, near);
+        // then it goes round him on the side of the road, where no plants stand, evenly and for as long as the scene lasts: three seconds and a half for half a turn
+        const a = turnOf(h - lerp(HD - 0.264, HE + 2.75, by)), d = far * 1.036 - 1.6 * by - 0.5 * mid; c.me(Math.sin(a) * d, lerp(1.1, 1.35, near) + 1.3 * by + 1.5 * mid, Math.cos(a) * d, c.p); c.me(lerp(-0.6, -0.2, near), lerp(3.4, 1.75, near) - 0.45 * by, lerp(4, 0, near), c.l); c.f = lerp(40, 56, near) + 3 * mid; c.shake = 0.010 + 0.05 * smooth(0.25, 0, Math.abs(t - J.down - 0.08)); } },
     ],
   },
   {
-    id: 'rocket', kind: 'moment', at: 1432, len: 4.9, v: 13, out: 0.7, when: (g) => { const w = g.cross.worlds.desert; return !!w && w.lift < 2.0 && !w.eve; },
+    id: 'rocket', kind: 'moment', at: 1423, len: 5.8, v: 8.5, in: 0.9, out: 1.4, when: (g) => { const w = g.cross.worlds.desert; return !!w && w.lift < 0.5 && !w.eve; },
     build(g, w) { return { g, w }; },
-    /** the launch of this world itself, only that the cut leaves out two seconds of it, up to where the blow reaches him. It goes on by itself afterwards, so nobody sees it twice */
-    start(S) { const w = S.w, r = S.g.rider, d = 1 / 40; w.lift = Math.max(w.lift, 0.001); S.run = (to) => { while (w.lift < to) { w.smoke.u.uNow.value += d; w.launch(d, S.g.t, r); } }; S.run(0.35); S.cut = false; },
-    update(t, dt, S) { if (t >= 1.75 && !S.cut) { S.cut = true; S.run(4.75); } if (t < 1.75) { info.look.exposure = 0.70; const f = smooth(0.42, 0.06, t); info.look.exposure += 0.42 * f; S.w.smoke.u.uFire.value.w *= 0.5 + 3.5 * f; S.w.fire.material.uniforms.k.value *= (1 + 1.2 * f) * smooth(1.05, 0.55, t); } },
-    act(t, a) { a.brace = 0.6 * smooth(1.6, 1.9, t) * smooth(3.0, 2.4, t); },
+    /** the launch of this world itself, begun a little earlier. It goes on by itself afterwards, so nobody sees it twice */
+    start(S) { const w = S.w, r = S.g.rider, d = 1 / 40; w.lift = Math.max(w.lift, 0.001); while (w.lift < 2.0) { w.smoke.u.uNow.value += d; w.launch(d, S.g.t, r); } },
+    act(t, a) { a.brace = 0.7 * smooth(3.5, 3.9, t) * smooth(5.3, 4.6, t); a.duck = 0.35 * smooth(3.6, 3.9, t) * smooth(5.2, 4.5, t); },
     music: [[0, 'awe']],
-    shots: [
-      { to: 1.75, cam(c, S) { const w = S.w, P = w.pad, y = c.r.y0, x = P.x - 28, z = P.z - 40; c.low = null; c.p.set(x, y + w.h(x, z) + 3.4, z); c.l.set(w.rocket.position.x, y + lerp(13, 38, smooth(0.15, 1.1, c.k)) + (w.rocket.position.y - P.y) * 0.8, w.rocket.position.z); c.f = 68; c.hand = 0.7; c.shake = 0.03; } },
-      { cam(c, S, t) { const w = S.w, P = w.rocket.position; c.at(lerp(1449, 1453, c.k), 2.5, 0.55, c.p); c.l.set(P.x, 0, P.z).sub(c.p).setY(0).normalize().multiplyScalar(60).add(c.p); c.l.y = c.p.y + 9 + (P.y - w.pad.y) * 0.30; c.f = 44; c.hand = 0.7; } },
-    ],
+    // from low behind his shoulder: he stays small at the foot of the picture, and the lens goes up with the ship
+    shots: [{ cam(c, S, t) { const w = S.w, P = w.rocket.position, k = smooth(0.4, 5.6, t), y = Math.max(0, P.y - w.pad.y); c.me(c.tall ? 1.0 + 0.45 * smooth(0.7, 2.2, t) - 0.85 * smooth(4.2, 5.7, t) : lerp(-0.2, -0.9, k), c.tall ? 0.95 : 0.74, c.tall ? -10.5 : lerp(-8.6, -12.0, smooth(0.2, 3.2, t)), c.p); c.low = 0.7; c.l.set(P.x, 0, P.z).sub(c.p).setY(0).normalize(); const x = c.l.x, z = c.l.z, a = c.tall ? 0.10 : 0.13, co = Math.cos(a), si = Math.sin(a); c.l.set(x * co - z * si, 0, z * co + x * si).multiplyScalar(100).add(c.p); c.l.y = c.p.y + lerp(6.5, 9, smooth(0, 2, t)) + Math.min(y, 90) * 0.24; c.f = 33; c.hand = 0.7; } }],
   },
   {
-    id: 'empty', kind: 'arrive', from: 'valley', place: 1297, len: 3.9, v: 12, out: 0.9, build(g, w) { return { g, w }; }, start(S) { S.i = -1; S.gone = false; },
-    /** the sun stands lower in the first picture, for the sake of the shadows. The cut hides that it goes up again */
-    update(t, dt, S) { const w = S.w; w.sunDir.set(0.62, t < 2.7 ? 0.235 : 0.42, 0.50).normalize(); w.light.position.copy(w.sunDir);
-      // a trail of dust, by which one finds him in all that space
-      const r = S.g.rider, P = r.root.position, h = r.heading, i = Math.floor(t / 0.06); if (t >= 2.7) { if (!S.gone && !w.lift) w.smoke.clear(); S.gone = true; } else if (i !== S.i) { S.i = i; const k = i % 2 ? 0.8 : -0.8, x = P.x + Math.sin(h) * 1.6 + Math.cos(h) * k, z = P.z + Math.cos(h) * 1.6 - Math.sin(h) * k; w.smoke.emit(x, w.h(x, z) + 0.3, z, -Math.sin(h) * 2.2, 0.8, -Math.cos(h) * 2.2, 2.4, 0.6, 3.4, 0.30); } }, stop(S) { S.w.sky_(S.w.eve); }, music: [[0, 'calm']],
-    shots: [{ to: 2.7, cam(c) { c.at(1262, -34, lerp(13, 17, c.k), c.p); c.me(0, 11.5, 0, c.l); c.f = 46; } }, { cam(c) { c.me(1.7, 0.8, -5.2, c.p); c.me(-0.2, 1.3, 6, c.l); c.f = 50; } }],
+    id: 'empty', kind: 'moment', at: 1184, rest: 9, len: 5.6, v: 9, in: 0, out: 1.8, when: (g) => !(g.play?.since < 0.7), build(g, w) { return { g, w }; }, start(S) { const w = S.w, r = S.g.rider, K = w.smoke; S.i = -1; for (let i = 0; i < 46; i++) { const k = i % 2 ? 0.8 : -0.8; at(r.s - (46 - i) * 0.63, r.side + k, p); K.u.uNow.value += 0.07; const h = p.heading; K.emit(p.x, w.h(p.x, p.z) + 0.3, p.z, -Math.sin(h) * 1.4, 0.7, -Math.cos(h) * 1.4, 2.6, 0.5, 2.6, 0.20); } },
+    /** a trail of dust, by which one finds him in all that space */
+    update(t, dt, S) { const w = S.w, r = S.g.rider, P = r.root.position, h = r.heading, i = Math.floor(t / 0.07); if (i !== S.i && t < 2.0) { S.i = i; const k = i % 2 ? 0.8 : -0.8, x = P.x + Math.sin(h) * 1.6 + Math.cos(h) * k, z = P.z + Math.cos(h) * 1.6 - Math.sin(h) * k; w.smoke.emit(x, w.h(x, z) + 0.3, z, -Math.sin(h) * 1.8, 0.8, -Math.cos(h) * 1.8, 2.2, 0.5, 2.6, 0.20); } },
+    music: [[0, 'calm']],
+    // from under the nose of the old ship down to the small man far out on the sand, and after him over the last crest
+    shots: [{ cam(c, S, t) { const r = c.r, D = lerp(66, 7.5, smooth(0.2, 5.4, t)), k = smooth(0, 2.9, t); c.low = 1.2; c.at(r.s - D, lerp(-5.0, 0.6, smooth(0, 4.5, t)), 0, c.p); c.p.y = r.gy + lerp(10.5, 2.8, smooth(1.2, 5.2, t)); c.me(0, 1.3, 0, c.l); const d = Math.hypot(c.l.x - c.p.x, c.l.z - c.p.z); c.l.y = lerp(c.p.y + d * 0.30, c.l.y + d * 0.06, k); c.f = 54; } }],
   },
 ];
 /** pieces of the edge that break away under his wheels and fall */
 function stones(S, w, R) {
   const src = w.swayers.filter((m) => m.geometry.boundingSphere.radius < 0.4)[0], n = 11, mat = Object.assign(src.material.clone(), { onBeforeCompile: src.material.onBeforeCompile, customProgramCacheKey: src.material.customProgramCacheKey }), m = new THREE.InstancedMesh(src.geometry, mat, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), X = V3(), L = [];
   for (let i = 0; i < n; i++) { const v = (R() - 0.5) * 6; spot(edgeA(v) + 0.1, v); L.push({ t: J.off + R() * 0.35 - 0.03, x: p.x, y: w.h(p.x, p.z) + LIFT - 0.05, z: p.z, k: 0.2 + 0.5 * R() ** 2, f: 0.8 + 2.2 * R(), a: V3(R() - 0.5, R() - 0.5, R() - 0.5).normalize(), w: 3 + 6 * R(), r: R() * 6 }); }
-  mat.color.multiplyScalar(0.55); m.frustumCulled = false; m.renderOrder = -6; S.root.add(m); S.roll = (t) => { L.forEach((o, i) => { const d = Math.max(0, t - o.t); Q.setFromAxisAngle(o.a, o.r + o.w * d); X.set(o.x + FX * o.f * d, o.y - G / 2 * d * d, o.z + FZ * o.f * d); m.setMatrixAt(i, M.compose(X, Q, q.setScalar(d > 2 || t < 4.2 ? 0 : o.k))); }); m.instanceMatrix.needsUpdate = true; }; S.roll(0);
+  mat.color.multiplyScalar(0.55); m.frustumCulled = false; m.renderOrder = -6; S.root.add(m); S.roll = (t) => { L.forEach((o, i) => { const d = Math.max(0, t - o.t); Q.setFromAxisAngle(o.a, o.r + o.w * d); X.set(o.x + FX * o.f * d, o.y - G / 2 * d * d, o.z + FZ * o.f * d); m.setMatrixAt(i, M.compose(X, Q, q.setScalar(d > 2 || t < J.off - 0.1 ? 0 : o.k))); }); m.instanceMatrix.needsUpdate = true; }; S.roll(0);
 }

@@ -1,5 +1,5 @@
 // Music for the film scenes: hush, dread, chase, awe, calm. It takes the key and the speed of the world he is in, and it knows how long every part of the scene lasts, in slow motion too:
-// the beats are spread so that they come out even at the end. A chase climbs to the note that leans hardest into the next world and stops a breath before the last picture; the glitch falls into the silence it leaves.
+// the beats are spread so that they come out even at the end. A chase climbs to the note that leans hardest into the next world and stops a breath before he goes through the hole; the chord of the next world falls into the silence it leaves.
 import { clamp, lerp } from './noise.js';
 import * as band from './sound-band.js';
 import { book } from './sound-music.js';
@@ -16,8 +16,8 @@ const LEFT = { hush: [0.10, 0.34], dread: [0.45, 0.85], chase: [0.50, 0.95], awe
 export class Moods {
   constructor(S) { this.S = S; this.on = false; this.calm = false; }
   begin(q) {
-    const S = this.S, n = Math.ceil(q.len * 60), R = (this.R = new Float32Array(n + 1)); for (let i = 0; i < n; i++) R[i + 1] = R[i] + 1 / 60 / clamp(q.slow?.((i + 0.5) / 60) ?? 1, 0.05, 1.5);
-    const M = (q.music?.length ? q.music.map((m) => [m[0], KIND[m[1]] ? m[1] : 'awe']) : q.kind === 'escape' ? [[0, 'dread'], [q.len / 3, 'chase']] : [[0, 'awe']]).filter((m) => m[0] < q.len - 0.05).sort((a, b) => a[0] - b[0]); if (M[0][0] > 0.02) M.unshift([0, 'calm']); this.parts = M.map(([a, mood], i) => ({ a, b: M[i + 1]?.[0] ?? q.len, mood, then: M[i + 1]?.[1] }));
+    const S = this.S, E = (this.stop = q.turn === undefined ? q.len : Math.min(q.len, q.turn + 1.3)), n = Math.ceil(q.len * 60), R = (this.R = new Float32Array(n + 1)); for (let i = 0; i < n; i++) R[i + 1] = R[i] + 1 / 60 / clamp(q.slow?.((i + 0.5) / 60) ?? 1, 0.05, 1.5);
+    const M = (q.music?.length ? q.music.map((m) => [m[0], KIND[m[1]] ? m[1] : 'awe']) : q.kind === 'escape' ? [[0, 'dread'], [E / 3, 'chase']] : [[0, 'awe']]).filter((m) => m[0] < E - 0.05).sort((a, b) => a[0] - b[0]); if (M[0][0] > 0.02) M.unshift([0, 'calm']); this.parts = M.map(([a, mood], i) => ({ a, b: M[i + 1]?.[0] ?? E, mood, then: M[i + 1]?.[1] }));
     this.q = q; this.on = true; this.calm = false; this.i = -1; this.t = 0; this.next = S.c.currentTime + 0.03; [this.root, this.beat] = KEY[S.here] ?? KEY.valley; this.goal = (TO[q.to] ?? this.root - 1) + 1; S.score.q.length = 0; S.epic.gain.cancelScheduledValues(S.c.currentTime); S.epic.gain.setValueAtTime(1, S.c.currentTime);
   }
   /** seconds of real time from the start of the scene to second t of the film */
@@ -36,8 +36,8 @@ export class Moods {
   enter(p, T, L) { const S = this.S, old = this.bus; if (old) { old.gain.setTargetAtTime(0, T, { hush: 0.07, chase: 0.09, dread: 0.4, awe: 0.5, calm: 0.5 }[p.mood]); } this.bus = S.gain(1, S.epic); this.bus.tune = true; (this.all ??= []).push(this.bus); this.calm = p.mood === 'calm'; const [a, m] = LEFT[p.mood]; S.airs.gain.setTargetAtTime(a, T, p.mood === 'hush' ? 0.10 : 0.35); S.motor.gain.setTargetAtTime(m, T, 0.15); this.count = Math.max(1, Math.round(L / this.beat)); KIND[p.mood].enter(this, T, L, p); }
   /** the scene is over. cut: he skipped it */
   end(cut) {
-    if (!this.on) return; this.on = false; const S = this.S, t = S.c.currentTime; if (!this.calm) S.score.q.length = 0; const g = S.epic.gain, last = this.parts[this.i]?.mood, dead = !cut && this.q.kind === 'escape'; for (const [p, k] of [[S.airs.gain, dead ? 1.1 : 0.5], [S.motor.gain, 0.3]]) { p.cancelScheduledValues(t); p.setTargetAtTime(1, t, k); } S.slow(1); S.to(S.veil.frequency, 16000, 0.05);
-    const L = this.all ?? [], keep = !cut && !dead; this.all = null; this.bus = null; if (keep) { for (const b of L) b.gain.setTargetAtTime(0, t + 0.6, 0.9); } else { g.cancelScheduledValues(t); g.setValueAtTime(1, t); cut ? g.setTargetAtTime(0, t, 0.07) : g.linearRampToValueAtTime(0, t + 0.03); } this.off = [t + (keep ? 7 : 0.5), L, keep]; if (!this.calm) S.score.next = t + (dead ? 3.2 : cut ? 0.7 : 0.12); this.calm = false;
+    if (!this.on) return; this.on = false; const S = this.S, t = S.c.currentTime; const through = !cut && this.q.turn !== undefined; if (!this.calm && !through) S.score.q.length = 0; const g = S.epic.gain, last = this.parts[this.i]?.mood, dead = !cut && this.q.kind === 'escape'; for (const [p, k] of [[S.airs.gain, dead ? 1.1 : 0.5], [S.motor.gain, 0.3]]) { p.cancelScheduledValues(t); p.setTargetAtTime(1, t, k); } S.slow(1); S.to(S.veil.frequency, 16000, 0.05);
+    const L = this.all ?? [], keep = !cut && !dead; this.all = null; this.bus = null; if (keep) { for (const b of L) b.gain.setTargetAtTime(0, t + 0.6, 0.9); } else { g.cancelScheduledValues(t); g.setValueAtTime(1, t); cut ? g.setTargetAtTime(0, t, 0.07) : g.linearRampToValueAtTime(0, t + 0.03); } this.off = [t + (keep ? 7 : 0.5), L, keep]; if (!this.calm && !through) S.score.next = t + (dead ? 3.2 : cut ? 0.7 : 0.12); this.calm = false;
   }
   /** takes away what nobody hears any more */
   sweep(t) { if (!this.off || t < this.off[0]) return; const [, L, keep] = this.off; this.off = null; for (const b of L) b.disconnect(); if (!keep && !this.on) { this.S.hushed(); this.S.epic.gain.setValueAtTime(1, t); } }

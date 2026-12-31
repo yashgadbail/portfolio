@@ -34,7 +34,7 @@ export class Ride {
       this.g.add(model); model.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(this.g.matrixWorld).invert();
       for (const part of [...model.children]) { const m = { value: new THREE.Matrix4().multiplyMatrices(inv, part.matrixWorld) }; part.traverse((q) => { if (q.isMesh && !Array.isArray(q.material)) q.material = Object.assign(q.material.clone(), { name: q.material.name }); }); const L = o.look ?? {};
         dress(part, { photo: true, key: 'ride' + name, ...REST, uniforms: { uGone: this.gone, uNew: this.fresh, uPart: m }, fragPars: GONE, color: (L.color ?? '') + EAT, glow: HEM, rough: L.rough, glass: L.glass, tint: L.tint, lit: 2 }); part.traverse((q) => { if (q.isMesh) { q.layers.enable(1); q.userData.close = true; if (o.look?.glass?.test(q.material.name)) { q.castShadow = false; q.renderOrder = 4; } } });
-        if (part.name.startsWith('wheel')) this.wheels.push({ o: part, r: part.position.y, front: part.name[5] === 'F' }); if (part.name === 'steer') this.rimObj = part; }
+        if (part.name.startsWith('wheel')) this.wheels.push({ o: part, r: part.position.y, p: part.position.clone(), y: part.position.y, front: part.name[5] === 'F' }); if (part.name === 'steer') this.rimObj = part; }
     }
     if (o.pose === 'drive') { const n = (this.n = o.face.clone().normalize()); this.u = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(); if (this.rimObj) this.rq = this.rimObj.quaternion.clone(); }
     if (o.float) this.jets();
@@ -48,12 +48,32 @@ export class Ride {
   update(dt, r, curve) {
     const o = this.o; this.t += dt; this.turn = damp(this.turn, clamp(curve * 2.4 - r.steerA * 0.20, -0.5, 0.5), 7, dt); this.roll += r.v * dt; this.g.visible = this.gone.value < 0.999;
     for (const w of this.wheels) w.o.rotation.set((this.roll / w.r) % (Math.PI * 2), w.front ? this.turn * (o.pose === 'saddle' ? 0 : 1) : 0, 0, 'YXZ');
+    if (o.pose === 'drive') { const a = r.leanA; _flat.setFromAxisAngle(_ahead, a); for (const w of this.wheels) { const y = w.o.position.y; if (y !== w.last) w.y = y; w.o.position.x = w.p.x * Math.cos(a) - w.y * Math.sin(a); w.last = w.o.position.y = w.p.x * Math.sin(a) + w.y * Math.cos(a); w.o.quaternion.premultiply(_flat); } }      // in a bend only the body leans over: the wheels stay on the ground, at the height (y) somebody else may have given them
     if (this.rimObj) this.rimObj.quaternion.setFromAxisAngle(this.n, this.turn * 1.3).multiply(this.rq);
     if (o.float) { this.y = o.float + Math.sin(this.t * 2.1) * 0.035 + Math.sin(this.t * 3.7) * 0.012 + clamp(r.v, 0, 20) * 0.006; this.g.position.y = this.y; this.g.rotation.x = -0.02 - clamp((r.acc ?? 0) * 0.012, -0.08, 0.08); this.fire.uniforms.k.value = 0.55 + r.v * 0.045; this.glow.intensity = (3 + r.v * 0.35) * (1 - this.gone.value); }
     else { const sh = o.pose === 'drive' ? clamp((r.acc ?? 0) * 0.008, -0.045, 0.045) : 0; this.g.rotation.x = damp(this.g.rotation.x, -sh, 6, dt); this.y = 0; }
     for (const q of this.g.children) q.traverse((m) => { if (m.isMesh && m.material !== this.fire) m.castShadow = this.gone.value < 0.5 && !m.material.transparent; });
   }
 }
+
+// ---------- where the wheels touch the ground no light gets in: a soft dark patch under each wheel and a faint one under the body
+export class Contact {
+  constructor(parent) {
+    const u = (this.u = { uW: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uB: { value: new THREE.Vector4(0.2, 0.7, 0, 0) }, uK: { value: 0 } });
+    this.m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6.4).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, toneMapped: false,
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'varying vec2 vP; uniform vec4 uW[4], uB; uniform float uK; void main(){ vec2 b = vec2(vP.x/uB.x, (vP.y-uB.z)/uB.y); b *= b; float a = 1.0-uB.w*exp(-b.x*b.x-b.y*b.y); for (int i=0;i<4;i++){ vec2 d = (vP-uW[i].xy)/(uW[i].z*vec2(0.62,0.95)); a *= 1.0-uW[i].w*exp(-dot(d,d)); } a = (1.0-a)*uK; if (a < 0.004) discard; gl_FragColor = vec4(0.0,0.0,0.0,a); }' }));
+    this.m.position.y = 0.045; this.m.renderOrder = -5; this.m.frustumCulled = false; parent.add(this.m);
+  }
+  /** a: the vehicle, k: how much of it there is, up: how high it is above the ground */
+  update(a, k, up, pitch) {
+    const o = a.o, u = this.u; k *= (o.float ? 0 : 1) * Math.exp(-Math.max(0, up) * 3.5); u.uK.value = k; this.m.visible = k > 0.01; if (!this.m.visible) return; this.m.position.y = 0.045 - Math.max(0, up); this.m.rotation.x = pitch; if (this.of === a) return; this.of = a;
+    const L = a.wheels.length ? a.wheels.map((w) => [-w.p.x, -w.p.z, w.r]) : [[0, 0.565, 0.355], [0, -0.57, 0.355]], drive = o.pose === 'drive', z = L.map((q) => q[1]), far = Math.max(...z), near = Math.min(...z);
+    u.uW.value.forEach((v, i) => { const q = L[i]; if (q) v.set(q[0], q[1], drive ? q[2] : q[2] * 0.62, drive ? 0.84 : 0.66); else v.set(0, 0, 1, 0); }); u.uB.value.set(drive ? Math.max(...L.map((q) => Math.abs(q[0]))) * 1.02 : 0.20, (far - near) / 2 + (drive ? 0.45 : 0.15), (far + near) / 2, drive ? 0.64 : 0.30);
+  }
+}
+
+const _flat = new THREE.Quaternion(), _ahead = new THREE.Vector3(0, 0, 1);
 
 // ---------- how he sits: a set of goals for the body, which can be mixed
 const BONES = ['pelvis', 'spine', 'chest', 'chest2', 'neck', 'head'];

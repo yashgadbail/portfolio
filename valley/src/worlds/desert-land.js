@@ -24,7 +24,8 @@ export function sandGround(small) {
   return weather(soil({ a: 'sand', b: 'cliff', ka: 0.42, kb: 0.085, key: 'mars' + (small ? 's' : ''), relief: 0.45, uniforms: { tG: T('mars-ground'), tGN: T('mars-ground_n'), tRip: T('mars-ripple') },
     fragPars: `uniform sampler2D tG, tGN, tRip; vec2 gD; const vec2 WD = vec2(${WIND}), WP = vec2(${-WIND[1]}, ${WIND[0]}); ${small ? '' : '\n#define FINE'}\n`,
     code: /* glsl */`
-      float big = fb(q*0.021+3.0), mid = fb(q*0.11+8.0), l = dot(A, vec3(0.333))/0.115, path = exp(-pow(side/2.7,4.0))*step(0.0,s); vec2 w2 = vec2(dot(q,WD), dot(q,WP)), wob = (vec2(fb(q*0.045), fb(q*0.045+9.0))-0.5)*7.0;
+      float way = smoothstep(-84.0,-60.0,s); s -= 310.0;          /* the tracks are drawn from the metre where this land began at first */
+      float big = fb(q*0.021+3.0), mid = fb(q*0.11+8.0), l = dot(A, vec3(0.333))/0.115, path = exp(-pow(side/2.7,4.0))*way; vec2 w2 = vec2(dot(q,WD), dot(q,WP)), wob = (vec2(fb(q*0.045), fb(q*0.045+9.0))-0.5)*7.0;
       float pav = smoothstep(0.42,0.56,big+0.30*(mid-0.5));
       vec3 r1 = texture2D(tRip, (w2+wob*0.30)/4.4).xyz, r2 = texture2D(tRip, (w2+wob)/54.0+0.37).xyz, r3 = texture2D(tRip, (w2+wob*4.0)/640.0+0.2).xyz;
       float k1 = (1.0-pav)*smoothstep(60.0,7.0,far)*(1.0-0.80*path)*(0.30+0.70*smoothstep(0.34,0.58,mid)), k2 = (0.40+0.60*(1.0-pav))*smoothstep(460.0,50.0,far)*(1.0-0.85*path);
@@ -38,7 +39,7 @@ export function sandGround(small) {
         #endif
       }
       { float far2 = smoothstep(26.0,150.0,far); vec3 g = texture2D(tG, w2.yx/15.0+0.31).rgb; c = mix(c, vec3(0.135,0.088,0.068)*(0.5+g.r), g.b*far2*smoothstep(0.40,0.56,big)*0.75); }
-      { float ac = (abs(side+0.35*sin(s*0.021)+0.12*sin(s*0.05))-0.86), wd = 0.150, in_ = 1.0-smoothstep(wd*0.7,wd,abs(ac)), rim = exp(-pow((abs(ac)-wd*1.35)/0.055,2.0)), fill = smoothstep(0.24,0.50,fb(vec2(s*0.09,sign(side)*3.0)))*step(0.0,s)*smoothstep(90.0,20.0,far); float lug = 0.5+0.5*sin(s*27.0+ac*9.0); c *= 1.0-in_*fill*(0.16+0.16*lug*smoothstep(24.0,5.0,far)); c *= 1.0+0.14*rim*fill; }
+      { float ac = (abs(side+0.35*sin(s*0.021)+0.12*sin(s*0.05))-0.86), wd = 0.150, in_ = 1.0-smoothstep(wd*0.7,wd,abs(ac)), rim = exp(-pow((abs(ac)-wd*1.35)/0.055,2.0)), fill = smoothstep(0.24,0.50,fb(vec2(s*0.09,sign(side)*3.0)))*way*smoothstep(90.0,20.0,far); float lug = 0.5+0.5*sin(s*27.0+ac*9.0); c *= 1.0-in_*fill*(0.16+0.16*lug*smoothstep(24.0,5.0,far)); c *= 1.0+0.14*rim*fill; }
       float beds = fb(vec2(vW.y*0.9+2.0*fb(vW.xz*0.05), dot(vW.xz,vec2(0.02)))); vec3 r = mix(vec3(dot(B,vec3(0.333))), B, 0.42)*vec3(1.75,1.04,0.80)*(0.35+1.7*B2.g)*(0.70+0.65*beds); c = mix(c, r, gRock); gB = 1.0; gR = 0.95;`,
     normal: 'd.xz += (WD*gD.x+WP*gD.y)*(1.0-gRock);' }));
 }

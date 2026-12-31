@@ -44,7 +44,7 @@ export class Post {
         c += (fract(52.9829189*fract(dot(gl_FragCoord.xy+uT*61.0, vec2(0.06711056,0.00583715))))-0.5)/255.0*1.6; gl_FragColor = vec4(pow(max(c,0.0), vec3(1.0)), 1.0); }`,
       { tA: { value: null }, tD: { value: null }, ink: { value: 1 }, dip: { value: 0 }, tF: { value: null }, fogK: { value: 0 }, aces: { value: 0 }, tC: { value: null }, tB: { value: null }, tS: { value: null }, px: { value: new THREE.Vector2() }, uT: { value: 0 }, sharp: { value: 0.42 }, fade: { value: 1 }, exposure: { value: 0.80 }, sat: { value: 1 }, contrast: { value: 1 }, grain: { value: 1 }, flash: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) }, speed: { value: new THREE.Vector3() } });
     // two worlds in one picture: whatever lies inside the growing front belongs to the next world; its ragged edge burns like film caught in a projector
-    this.tear = mk(/* glsl */`varying vec2 vU; uniform sampler2D tA, dA, tB, dB; uniform vec4 lens; uniform mat3 view; uniform vec3 eye, uC; uniform float uR, uT, style, gl, gs; uniform vec3 edge;
+    this.tear = mk(/* glsl */`varying vec2 vU; uniform sampler2D tA, dA, tB, dB; uniform vec4 lens; uniform mat3 view; uniform vec3 eye, uC; uniform float uR, uT, style; uniform vec3 edge;
       float h31(vec3 p){ p = fract(p*vec3(0.1031,0.1030,0.0973)); p += dot(p, p.yxz+33.33); return fract((p.x+p.y)*p.z); }
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
       float lin(sampler2D t, vec2 u){ float d = textureLod(t, u, 0.0).r; return d > 0.9999995 ? 1e6 : lens.x*lens.y/(lens.y-(lens.y-lens.x)*d); }
@@ -58,14 +58,10 @@ export class Post {
         return l*(0.72+0.56*rag)-uR; }
       // thirty widths of the edge away nothing of it can be seen: there it is enough to know on which side a point lies
       float front(vec3 P, float w){ if (style < 0.5){ float l = length(P-uC); if (l*0.72-uR > w*30.0) return l*0.72-uR; if (l*1.28-uR < -w*30.0) return l*1.28-uR; } return field(P); }
-      float h21(vec2 p){ return fract(sin(dot(p, vec2(41.31,289.17))+gs*17.13)*43758.5453); }
-      // the next world breaks through: slices and blocks of it, pushed aside, with the colours pulled apart
-      vec3 burst(){ float n1 = h21(vec2(floor(vU.y*6.0+h21(vec2(1.0,2.0))*3.0), 1.0)), n2 = h21(vec2(floor(vU.y*27.0), 2.0)), n3b = h21(vec2(floor(vU.y*90.0), 3.0)); vec2 q = vec2(floor(vU.x*5.0+n1*4.0), floor(vU.y*13.0)); float blk = h21(q);
-        bool nx = n1*0.72+n2*0.28 < gl || blk < gl*0.35; float push = ((n2-0.5)*step(0.66,n1)*0.15+(n1-0.5)*0.04+(n3b-0.5)*step(0.95,n3b)*0.16)*(1.25-0.75*gl), sp = 0.0016+0.0052*n1*n1;
-        vec2 uv = (vU-0.5)*(1.0-0.030*gl)+0.5+vec2(push, 0.0), R = clamp(uv+vec2(sp,0.0),0.0,1.0), G = clamp(uv,0.0,1.0), B = clamp(uv-vec2(sp,0.0),0.0,1.0);
-        vec3 c = nx ? vec3(texture2D(tB,R).r, texture2D(tB,G).g, texture2D(tB,B).b) : vec3(texture2D(tA,R).r, texture2D(tA,G).g, texture2D(tA,B).b); return min(c, vec3(9.0)); }
-      void main(){ if (gl > 0.0){ gl_FragColor = vec4(burst(), 1.0); return; } vec3 r = vec3((vU*2.0-1.0)*lens.zw, -1.0), rd = view*r; float k = length(rd); vec3 dir = rd/k; float far = mix(900.0, 7200.0, pow(clamp(dir.y*1.4,0.0,1.0), 0.65)); if (dir.y < 0.0) far = 900.0;
+      void main(){ vec3 r = vec3((vU*2.0-1.0)*lens.zw, -1.0), rd = view*r; float k = length(rd); vec3 dir = rd/k; float far = mix(900.0, 7200.0, pow(clamp(dir.y*1.4,0.0,1.0), 0.65)); if (dir.y < 0.0) far = 900.0;
         float la = min(lin(dA,vU)*k, far), lb = min(lin(dB,vU)*k, far), w = 0.03+0.017*min(uR, 60.0)+0.006*uR; float fa = front(eye+dir*la, w), fb = front(eye+dir*lb, w); bool nxt = fa < 0.0 || (fb < 0.0 && lb < la);
+        // the hair-thin gaps between the parts of a wall that has burnt away would stay behind as dotted lines: what stands right beside such a point decides for it too
+        if (!nxt && style < 0.5){ vec2 px = 1.0/vec2(textureSize(dA, 0)); float m = min(min(lin(dA,vU+vec2(px.x,0.0)), lin(dA,vU-vec2(px.x,0.0))), min(lin(dA,vU+vec2(0.0,px.y)), lin(dA,vU-vec2(0.0,px.y))))*k; if (m < la*0.96){ float fm = front(eye+dir*m, w); if (fm < 0.0){ fa = fm; nxt = true; } } }
         float e = nxt ? (fb > 0.0 ? -fa : -fb) : fa; vec2 uv = vU; if (style > 3.5 && style < 4.5){ float s0 = exp(-max(e,0.0)/(w*2.6)); vec2 g = vec2(dFdx(e), dFdy(e)); uv += normalize(g+1e-6)*s0*s0*(nxt ? -0.060 : 0.022); }
         vec3 a = texture2D(tA,uv).rgb, b = texture2D(tB,uv).rgb; vec3 c = nxt ? b : a; float g = exp(-max(e,0.0)/w), core = exp(-max(e,0.0)/(w*0.16));
         vec3 P = eye+dir*(nxt?lb:la); float em = abs(e) > w*30.0 ? 0.0 : smoothstep(0.86,0.97,n3(P*(22.0/(0.5+uR*0.05))+vec3(0.0,-uT*3.5,0.0)))*exp(-abs(e)/(w*2.2));
@@ -77,7 +73,7 @@ export class Post {
         else if (style < 4.5){ float rim = exp(-pow((e/w-0.55)*3.0,2.0)); c = c*(1.0+(nxt?0.9:0.0)*rim)+edge*(nxt ? 0.10 : 0.02)*rim+vec3(1.3,1.5,1.7)*pow(rim,8.0)*(nxt ? 0.5 : 0.0)*smoothstep(0.2,0.9,n3(P*0.7/(0.3+uR*0.04))); }
         else { float cr = exp(-max(e,0.0)/(w*0.30)); c = mix(c, edge*0.42*(0.7+0.6*n3(P*3.0)), cr*0.75); c += edge*(em*1.3+g*g*0.05); }
         gl_FragColor = vec4(c,1.0); }`,
-      { tA: { value: null }, dA: { value: null }, tB: { value: null }, dB: { value: null }, lens: { value: new THREE.Vector4() }, view: { value: new THREE.Matrix3() }, eye: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 0 }, uT: { value: 0 }, style: { value: 0 }, gl: { value: 0 }, gs: { value: 0 }, edge: { value: new THREE.Vector3(1, 1, 1) } });
+      { tA: { value: null }, dA: { value: null }, tB: { value: null }, dB: { value: null }, lens: { value: new THREE.Vector4() }, view: { value: new THREE.Matrix3() }, eye: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 0 }, uT: { value: 0 }, style: { value: 0 }, edge: { value: new THREE.Vector3(1, 1, 1) } });
     // While two worlds are drawn, each only where the hole lets it be seen. This is drawn first and leaves a depth behind: nothing beyond it is painted. It knows the hole only roughly (its edge lies between R/1.28 and R/0.72) and gives way wherever it is not sure.
     //   inner 0: the next world, seen from outside. Shut where the ray passes the hole by; otherwise open as far as the hole reaches, or as this world lets one see
     //   inner 1: this world, seen by an eye that is in the hole itself. Shut wherever the next world's surface lies in the hole, for then so does everything before it. Only at the rim of a fast picture it stays open: there the depth of this world says what rushes past (see `speed` below)
@@ -89,6 +85,8 @@ export class Post {
         float t = min(d > 0.9999995 ? 1e6 : lens.x*lens.y/(lens.y-(lens.y-lens.x)*d)*k, far), l = length(eye+dir*t-uC);
         if (inner > 0.5){ gl_FragDepth = l*1.28 < uR*0.998-0.02 && !(rush > 0.001 && dir.y > -0.02 && length(u-0.5) > 0.319) ? 0.0 : 1.0; return; }
         if (l*0.72 < uR*1.002+0.02){ gl_FragDepth = 1.0; return; }
+        // open as well where only the point beside it lies in the hole (see the gaps in the picture that puts both together)
+        ivec2 top = textureSize(tD, 0)-1; for (int i = 0; i < 4; i++){ ivec2 q = i == 0 ? ivec2(1,0) : i == 1 ? ivec2(-1,0) : i == 2 ? ivec2(0,1) : ivec2(0,-1); float dn = texelFetch(tD, clamp(at+q, ivec2(0), top), 0).r; if (dn < d && length(eye+dir*min(lens.x*lens.y/(lens.y-(lens.y-lens.x)*dn)*k, far)-uC)*0.72 < uR*1.002+0.02){ gl_FragDepth = 1.0; return; } }
         vec3 c = uC-eye; float b = dot(c, dir), r = (uR*1.002+0.02)/0.72, h = r*r-dot(c, c)+b*b, far2 = b+sqrt(max(h, 0.0)); gl_FragDepth = h < 0.0 || far2 < 0.0 ? 0.0 : deep(min(t*1.0002+t*t*1e-6, far2)/k+0.01); }`,
       uniforms: { tD: { value: null }, tC: { value: null }, lens: { value: new THREE.Vector4() }, view: { value: new THREE.Matrix3() }, eye: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 0 }, inner: { value: 0 }, rush: { value: 0 } } }));
     this.veil.frustumCulled = false; this.veil.renderOrder = -1e9;
@@ -137,14 +135,17 @@ export class Post {
   draw(view, cam, t, next, front) {
     const r = this.r, o = this.out.uniforms; let src = this.main;
     // which of the two is drawn first, and whole: outside the hole this world, inside it the next one. The other one then only where it can be seen
-    const thrift = !!next && this.thrift !== false && front.gl === 0 && front.style === 0, away = next ? cam.position.distanceTo(front.c) : 0, inside = thrift && o.ink.value < 1e-3 && (away + cam.near * 3) * 1.28 < front.r * 0.99 - 0.1;
-    if (!inside) this.world(this.main, view, cam);
-    if (next) {
+    const thrift = !!next && this.thrift !== false && front.style === 0, away = next ? cam.position.distanceTo(front.c) : 0, inside = thrift && o.ink.value < 1e-3 && (away + cam.near * 3) * 1.28 < front.r * 0.99 - 0.1;
+    // nothing of this world is left, not even at the horizon: it is not drawn any more
+    const gone = thrift && front.r > (7200 + away) * 1.29;
+    if (!inside && !gone) this.world(this.main, view, cam);
+    if (gone) { if (!this.two) this.pair(); front.over(); this.world(this.two, next, cam); front.back(); src = this.two; }
+    else if (next) {
       if (!this.two) this.pair();
       const outside = thrift && !inside; if (outside) this.look(cam, front, this.main, 0);
       front.over(); this.world(this.two, next, cam, outside); front.back();
       if (inside) { this.look(cam, front, this.two, 1); const auto = r.shadowMap.autoUpdate; if (front.bare > 150) r.shadowMap.autoUpdate = false; this.world(this.main, view, cam, true); r.shadowMap.autoUpdate = auto; front.over(); next.begin(); front.back(); }
-      r.autoClear = false; const m = this.tear.uniforms, th = Math.tan(cam.fov * Math.PI / 360); m.tA.value = this.main.texture; m.dA.value = this.main.depthTexture; m.tB.value = this.two.texture; m.dB.value = this.two.depthTexture; m.lens.value.set(cam.near, cam.far, th * cam.aspect, th); m.view.value.setFromMatrix4(cam.matrixWorld); m.eye.value.copy(cam.position); m.uC.value.copy(front.c); m.uR.value = front.r; m.uT.value = t % 100; m.style.value = front.style; m.gl.value = front.gl; m.gs.value = Math.floor(t * 24) % 97; m.edge.value.copy(front.edge); this.pass(this.tear, this.mix); src = this.mix;
+      r.autoClear = false; const m = this.tear.uniforms, th = Math.tan(cam.fov * Math.PI / 360); m.tA.value = this.main.texture; m.dA.value = this.main.depthTexture; m.tB.value = this.two.texture; m.dB.value = this.two.depthTexture; m.lens.value.set(cam.near, cam.far, th * cam.aspect, th); m.view.value.setFromMatrix4(cam.matrixWorld); m.eye.value.copy(cam.position); m.uC.value.copy(front.c); m.uR.value = front.r; m.uT.value = t % 100; m.style.value = front.style; m.edge.value.copy(front.edge); this.pass(this.tear, this.mix); src = this.mix;
     }
     r.autoClear = false; const full = src, ink = this.useAO && !(next && this.thrift !== false && o.ink.value <= 1.001e-4);
     const d = this.down.uniforms; this.mips.forEach((m, i) => { d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.first.value = i ? 0 : 1; this.pass(this.down, m); src = m; });

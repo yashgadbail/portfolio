@@ -20,7 +20,7 @@ function home(g) { const w = g.ocean; if (!Object.hasOwn(w, 'aim')) return; dele
 function clear(w, from, to, ok = () => true) { const L = w.props.filter((o) => o.userData.s >= from && o.userData.s <= to && Math.abs(o.userData.side) < 20 && ok(o)); for (const o of L) for (const c of o.children) c.visible = false; return () => { for (const o of L) for (const c of o.children) c.visible = true; }; }
 
 // ---------- the breaking wave
-const S0 = 636, SPAN = 200, OUT = 776;                                    // metres of the way it is made for; where its tunnel ends
+const S0 = 640, SPAN = 200, OUT = 800;                                    // metres of the way it is made for; where its tunnel ends
 /** One sheet of water, laid along the way. Across it runs from the foot up the face (row 0 to 1), over the top as a thrown sheet to its ragged edge (1 to 2), back on the upper side (2 to 3), and down behind (3 to 4).
  * A thrown sheet falls like a stone: the time it has been in the air decides how far it reaches. uSb: where along the way its edge meets the sea; from there it is still opening for uL metres. uSc: where it has fallen in */
 const WAVE = /* glsl */`
@@ -36,7 +36,7 @@ vec3 lay(float s, float X, float Y){ float q = (s-335.0)/78.0, k = 9.0/78.0*cos(
 vec3 prof(float s, float r){
   float p = (uSb-s)/uL+1.0, e = clamp(edge(s), 0.0, 1.13), g = smoothstep(-1.25,0.05,p), te = e*LAND, th = 3.6*smoothstep(0.0,0.4,e), w = th; vec2 top = mix(vec2(16.0,1.5*BB), vec2(0.0,2.0*BB), g), P, N;
   if (r < 1.0){ float a = -1.5708+3.14159*r; N = vec2(cos(a),sin(a)); P = mix(vec2(-9.0+25.0*r, 1.5*BB*r*r*(3.0-2.0*r)), vec2(AA*N.x, BB+BB*N.y), g); w = mix(9.0, th, smoothstep(0.5,1.0,r)); }
-  else if (r < 3.0){ float f = r < 2.0 ? r-1.0 : 3.0-r, t = f*te; P = top+vec2(-UU*t, -0.5*GG*t*t); N = normalize(vec2(-GG*t, UU)); w = th*mix(1.0, 0.03, smoothstep(0.0,1.0,f)*0.5+0.5*f); if (r > 2.0) P += N*w; }
+  else if (r < 3.0){ float f = r < 2.0 ? r-1.0 : 3.0-r, t = f*te; P = top+vec2(-UU*t, -0.5*GG*t*t); N = normalize(vec2(-GG*t, UU)); w = th*mix(1.0, 0.03, smoothstep(0.0,1.0,f)*0.5+0.5*f)*mix(1.0, 0.12, smoothstep(0.76,0.93,f)); if (r > 2.0) P += N*w; }
   else { float q = r-3.0; N = vec2(0.0,1.0); P = vec2(top.x+118.0*pow(q,1.5), (top.y+th)*(1.0-q*q*(3.0-2.0*q))+2.6*sin(3.14159*min(q*1.8,1.0))); w = 9.0; }
   float T = rowTime(r, te)-uF, o = smoothstep(0.02,0.35,r)*g; P += N*((vn(vec2(s*0.13,T*0.55))-0.5)*1.7+(vn(vec2(s*0.42,T*0.8+5.0))-0.5)*0.55+(vn(vec2(s*1.25,T*0.9+9.0))-0.5)*0.13+uRough*((vn(vec2(s*0.30,T*1.7+2.0))-0.5)*1.5+(vn(vec2(s*0.7,T*3.6))-0.5)*0.55)*smoothstep(1.0,1.5,r)*step(r,3.0))*o;
   float c = clamp((uSc+uCl-s)/uCl, 0.0, 1.0), end = 1.0-smoothstep(uEnd, uEnd+42.0, s); float K = uK*(1.0-uNar*smoothstep(uEnd-36.0,uEnd-3.0,s)); if (r < 3.0) P *= vec2(mix(1.0,K,0.75), K); else P.y *= K; P += N*(vn(vec2(s*0.16,T*1.4+uF*0.8))-0.4)*2.4*c*step(0.02,r)+N*((vn(vec2(s*0.55,T*2.6+3.0))-0.5)*0.7+(vn(vec2(s*1.1,T*4.2))-0.5)*0.25)*smoothstep(0.0,0.35,c)*step(1.0,r)*step(r,3.0); P.y *= mix(1.0, r < 2.0 ? 0.0 : (0.13+0.10*vn(vec2(s*0.35,uF*0.9)))*uRest, c*c)*end; P.x = mix(P.x, P.x*0.8-1.0*c, c); return vec3(P.x+uCx, P.y-0.06, w); }`;
@@ -102,54 +102,60 @@ function foam(W) {
   wash.frustumCulled = false; wash.renderOrder = 3;
   const R = rng(77), n = 84, A = new Float32Array(n * 4), G = new THREE.InstancedBufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); G.setIndex([0, 1, 2, 0, 2, 3]); for (let i = 0; i < n * 4; i++) A[i] = R(); G.setAttribute('iP', new THREE.InstancedBufferAttribute(A, 4)); G.instanceCount = n;
   const mist = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: W.uniforms, vertexShader: `attribute vec4 iP; varying vec2 vU; varying vec3 vW; varying vec3 vA; ${WAVE} void main(){ float t = fract(iP.x+uF*(0.22+0.14*iP.w)), kind = step(iP.z,0.42+0.16*uMist), born = uF-t/(0.22+0.14*iP.w); float s, x, y, k, a;
-      if (kind > 0.5){ s = uSc+mix(1.2-6.0*iP.y*iP.y, 6.0-7.0*iP.y, uMist)+1.8*t; x = uCx+mix(-15.0+8.0*uRough,9.0+4.0*uMist,iP.w)-3.0*t*(1.0-0.7*uRough); y = 0.2+(2.2+2.4*uMist)*t+(1.5+1.6*uMist)*iP.y; k = (1.5+2.6*t+1.8*iP.y)*(1.0+0.45*uMist-0.30*uRough); a = 0.42+0.30*uMist-0.08*uRough; }
-      else { s = uSb+6.0-46.0*iP.y; x = uCx-UU*LAND-1.0-4.0*t*iP.w+2.5*(iP.w-0.5); y = 0.5+(3.6+3.0*uMist)*t; k = (1.4+3.0*t)*(1.0+0.45*uMist); a = (0.26+0.10*uMist)*(1.0-0.85*uRough); }
+      if (kind > 0.5){ s = uSc+mix(1.2-6.0*iP.y*iP.y, 6.0-7.0*iP.y, uMist)+1.8*t; x = uCx+mix(-15.0+8.0*uRough,9.0+4.0*uMist,iP.w)-3.0*t*(1.0-0.7*uRough); y = 0.2+(2.2+0.5*uMist)*t+(1.5+0.2*uMist)*iP.y; k = (1.5+2.6*t+1.8*iP.y)*(1.0+0.10*uMist-0.30*uRough); a = 0.42+0.06*uMist-0.08*uRough; }
+      else { s = uSb+6.0-46.0*iP.y; x = uCx-UU*LAND-1.0-4.0*t*iP.w+2.5*(iP.w-0.5); y = 0.5+3.6*t; k = (1.4+3.0*t)*(1.0+0.10*uMist); a = 0.26*(1.0-0.85*uRough); }
       a *= sin(3.14159*t)*(1.0-smoothstep(uEnd+2.0+18.0*uMist,uEnd+14.0+24.0*uMist,s)); vA = vec3(a, iP.z*37.0, y); vU = position.xy; vec4 w = modelMatrix*vec4(lay(s,x,y),1.0), m = viewMatrix*w; vA.x *= smoothstep(k*0.7, k*0.7+7.0, -m.z); m.xy += position.xy*k; vW = (inverse(viewMatrix)*m).xyz; vA.z = vW.y-modelMatrix[3][1]; gl_Position = projectionMatrix*m; vec4 o = projectionMatrix*vec4(m.xy, uMist > 0.9 ? min(m.z+1.3*k,-9.0) : min(m.z+0.65*k,-0.5), 1.0); gl_Position.z = o.z/o.w*gl_Position.w; /* no hard line where it meets the water */ }`,
     fragmentShader: `varying vec2 vU; varying vec3 vW, vA; ${WAVE} ${HAZE_O} uniform float uLit; void main(){ float r = length(vU), n = fb(vU*mix(1.7,3.6,uMist)+vA.y+vec2(0.0,-uF*0.9)), up = fb((vU+vec2(0.04,0.13))*3.6+vA.y+vec2(0.0,-uF*0.9)); float a = mix(smoothstep(1.0,0.0,r+(n-0.45)*1.5), smoothstep(0.0,0.80,1.0-r+(n-0.50)*1.8)*smoothstep(9.5,1.0,vA.z), uMist)*smoothstep(1.0,0.70,r)*vA.x*smoothstep(0.0,1.2,vA.z); if (a < 0.004) discard; vec3 q = vW-cameraPosition; float d = length(q); q /= d; float b = pow(max(dot(q,uSunO),0.0),4.0), side = clamp(mix(0.5+0.45*vU.y+(n-0.45)*0.9, 0.50+0.26*vU.y+(n-up)*1.9, uMist), 0.0, 1.0); gl_FragColor = vec4(mix(vec3(0.075,0.105,0.145)*(1.0+0.25*uMist)*mix(0.55+0.7*side, 0.60+1.15*side, uMist)+vec3(0.95,0.70,0.50)*((0.26+0.18*uMist)*side*max(0.6-b,0.0)+0.35*b)*uLit, hazeO(q), hazeAmtO(d,4.0)), a); }` }));
   mist.frustumCulled = false; mist.renderOrder = 7; return { wash, mist };
 }
 
-// ---------- how the wave comes over him, seen from where he is: where its edge meets the sea, over how many metres it is still open, where it has fallen in, how far to the right its foot stands
-const LEN = 7.6, FREE = 6.15;
-const V = (t) => lerp(12.2, 16, smooth(0.4, 4.6, t));
-const way = (() => { const n = 760, D = [0]; for (let i = 0; i < n; i++) D.push(D[i] + V((i + 0.5) / 100) / 100); return (t) => { const u = clamp(t, 0, n / 100) * 100, i = Math.min(n - 1, Math.floor(u)); return lerp(D[i], D[i + 1], u - i); }; })();
-const LINE = keys([0, 0.2], [2.4, -0.6], [3.4, 0.9], [4.8, -0.4], [FREE, -1.3], [LEN, 0.4]);
-const CUT = [1.55, 3.0, 4.3, 5.8, 6.55];
-const land = glide([0, -34], [1.4, -14], [2.4, 14], [3.4, 36], [4.6, 30], [FREE, 0], [LEN, -20]), open = keys([0, 46], [3, 52], [4.3, 44], [5.8, 15], [CUT[4], 15], [CUT[4] + 0.001, 20], [LEN, 18]), fell = glide([0, -90], [2.6, -52], [3.6, -27], [4.3, -27], [4.31, -40], [CUT[3], -34], [CUT[3] + 0.001, -21], [FREE, -17], [CUT[4], -14], [CUT[4] + 0.001, -19], [LEN, -10]), foot = keys([0, 15], [2.5, 4], [3.6, 2.6], [LEN, 2.6]), shut = (t) => (t < CUT[3] ? lerp(1, 0.46, smooth(3.9, 5.8, t)) : t < CUT[4] ? 0.52 : 0.95 - 0.12 * clamp((t - 6.45) / 1.15) ** 2);
+// ---------- the escape. The wave stands over him, he races along inside it, the hole opens where the tunnel ends, and he leaps through
+/** TURN: the hole opens. HIT: he is in it. UP to DOWN: he is in the air */
+const TURN = 4.75, HIT = TURN + 1.3, UP = TURN + 0.72, DOWN = TURN + 2.12, HIGH = 1.7, LEN = 10.3, CUT = [2.2, 4.4];
+const V = keys([0, 10.5], [4.2, 14.5], [6.5, 14.5], [8.6, 7.5]);
+const run = (() => { const n = LEN * 100, D = [0]; for (let i = 0; i < n; i++) D.push(D[i] + V((i + 0.5) / 100) / 100); return (t) => { const u = clamp(t, 0, LEN) * 100, i = Math.min(n - 1, Math.floor(u)); return lerp(D[i], D[i + 1], u - i); }; })();
+const LINE = keys([0, 0.2], [2.2, -0.5], [3.3, 0.7], [4.6, -0.3], [HIT, -0.5], [LEN, 0.4]);
+/** the shape of the wave, seen from where he is: where its edge meets the sea, over how many metres it is still open, where it has fallen in, how far to the right its foot stands, how wide it still is. A new picture may begin with another shape */
+const at = (...S) => (t) => S[t < CUT[0] ? 0 : t < CUT[1] ? 1 : 2](t);
+const land = at(glide([0, -34], [2.2, -12]), glide([2.2, 4], [3.3, 34], [4.4, 24]), glide([4.4, 34], [LEN, 40])), open = at(() => 46, keys([2.2, 50], [4.4, 26]), () => 46), fell = at(glide([0, -90], [2.2, -60]), () => -40, glide([4.4, -36], [HIT, -24], [DOWN, -16], [LEN, -14])), foot = keys([0, 15], [2.4, 4], [3.4, 2.6], [LEN, 2.6]), wide = at(() => 1, keys([2.2, 1], [3.2, 0.92], [4.4, 0.60]), keys([4.4, 0.90], [HIT, 0.74], [LEN, 0.70]));
+
+/** once round him, 0 to 1: at the same speed nearly all the way, so that it never whirls. The way back to the ride does the last of it */
+const AROUND = (t) => { const a = HIT + 0.15, b = LEN + 0.35, e = 0.9, u = clamp(t, a, b) - a, T = b - a, V = 1 / (T - e); return u < e ? V * u * u / (2 * e) : u > T - e ? 1 - V * (T - u) ** 2 / (2 * e) : V * (u - e / 2); };
 
 export const scenes = [
-  { id: 'far', kind: 'arrive', place: 391, len: 3.9, out: 1.2, v: (t) => lerp(9.5, 11, smooth(0, 2, t)), side: (t, a) => lerp(a, 0.55, smooth(0, 3, t)),
-    act(t, a) { a.back = -0.5 * smooth(0.5, 1.0, t) * smooth(1.9, 1.4, t); },
-    cues: [[0.0, 'whoosh', (S, c) => ({ of: c.r.root, size: 0.3, gain: 0.5, len: 1.4 })]], music: [[0, 'awe']],
-    start(S, c) { S.shut = clear(c.g.ocean, c.r.s + 5, c.r.s + 17); }, stop(S) { S.shut(); },
-    shots: [
-      { to: 1.7, cam(c, S) { const n = c.r.act.s; if (c.cut || !S.p) S.s = n; c.at(S.s + 9, c.tall ? -4.4 : -2.9, 0.24, c.p); c.me(0, 1.25, c.tall ? 0.4 : 1.5, c.l); c.l.y += 0.5; c.f = 52; c.low = 0.18; S.p = 1; } },
-      { cam(c) { c.me(c.tall ? -1.5 : -4.5, 3.2, -28 + 5 * c.k, c.p); c.me(c.tall ? -4.6 : -5.5, 5.4, 12, c.l); c.f = 48; c.hand = 0.2; } },
-    ] },
-  { id: 'small', kind: 'moment', at: 562, len: 4.8, out: 1.0, v: 11, side: (t, a) => lerp(a, 0.5, smooth(0, 2, t)),
-    start(S, c) { S.g = c.g; const w = c.g.ocean; hole(c.g, 0.2, 0.105); S.shut = clear(w, 540, 612); S.env = w.scene.environmentIntensity; S.fill = w.fill.intensity; },
-    update(t, dt, S) { const w = S.g.ocean, k = smooth(3.7, 4.75, t); hole(S.g, 0.2, lerp(0.105, 0.205, k)); w.scene.environmentIntensity = S.env * lerp(0.22, 1, k); w.fill.intensity = S.fill * lerp(0.1, 1, k); for (const m of w.rays ?? []) m.o.visible = false; },
-    stop(S) { const w = S.g.ocean; home(S.g); S.shut(); w.scene.environmentIntensity = S.env; w.fill.intensity = S.fill; },
-    act(t, a) { a.crouch = 0.4 * smooth(0.2, 0.9, t) * smooth(3.6, 3.0, t); },
-    music: [[0, 'awe']],
-    shots: [{ cam(c, S, t) { const D = 19 + 3.0 * t, a = 0.2, P = c.r.root.position; c.p.set(P.x + Math.sin(a) * D, c.r.gy + 0.55, P.z + Math.cos(a) * D); c.l.set(P.x, c.r.gy + 1.85, P.z); c.f = 24; c.low = 0.14; c.hand = 0.2; } }] },
-  { id: 'curl', kind: 'escape', to: 'valley', len: LEN, v: V, side: (t, a) => lerp(a, LINE(t), smooth(0, 1.2, t)),
-    slow: (t) => 1 - 0.66 * smooth(5.75, 5.95, t) * smooth(6.75, 6.45, t),
-    async build(g, w) { const root = new THREE.Group(), W = breaker(w), F = foam(W); root.add(...W.all, F.wash, F.mist); return { root, W, F, g, w }; },
-    start(S) { hole(S.g, 0.03, 0.125); S.shut = clear(S.w, 640, 776); S.last = S.w.props.filter((o) => o.userData.s > 776 && o.userData.s < 830).flatMap((o) => o.children); const q = S.g.quest; S.reel = Object.hasOwn(q, 'reel'); if (!S.reel) q.reel = () => {}; S.sun = S.w.sun.intensity; S.env = S.w.scene.environmentIntensity; S.fill = S.w.fill.intensity; },
-    update(t, dt, S, c) {
-      const u = S.W.u, s = c.r.act.s; u.uF.value = t; u.uSb.value = Math.min(s + land(t), OUT - 1); u.uL.value = open(t); u.uSc.value = s + fell(t); u.uCl.value = lerp(22, 14, smooth(4.6, FREE, t)); u.uCx.value = foot(t); u.uK.value = shut(t); u.uNar.value = t < CUT[3] ? 0.5 * smooth(4.0, 5.75, t) : t < CUT[4] ? 0.4 : 0; u.uFine.value = t >= CUT[3] && t < CUT[4] ? 2 : 1; u.uRest.value = t < CUT[3] ? 1 : 0; u.uRough.value = t < CUT[4] ? 0 : 1; u.uMist.value = t < CUT[1] ? 0 : t < CUT[2] ? 1 : t < CUT[3] ? 0 : t < CUT[4] ? 0.35 : 1; S.last.forEach((o) => { o.visible = t < CUT[3]; }); const ahead = t >= CUT[0] && t < CUT[1] || t >= CUT[2] && t < CUT[3]; S.W.face(!ahead, ahead ? s - 15 : s - 70, t >= CUT[3] ? 1e4 : ahead ? s + 90 : s + 16);
-      const dark = smooth(1.6, 3.0, t) * smooth(FREE - 0.1, FREE - 1.3, t); S.w.sun.intensity = S.sun * lerp(1, 0.22, dark); S.w.scene.environmentIntensity = S.env * lerp(1, 0.40, dark); S.w.fill.intensity = S.fill * lerp(1, 0.3, dark);
+  // one breath without a cut: the lens lets go of him until the whole sea lies there under the black hole, then it sinks to the water, draws back along the light and grows long, and the hole stands behind him like a gate
+  { id: 'small', kind: 'moment', at: 462, len: 8.6, in: 2.0, out: 1.8, v: (t) => lerp(10.5, 7, smooth(0, 3.2, t)), side: (t, a) => lerp(a, 0.5, smooth(0, 2.5, t)), when: (g) => !g.rider.fly && (g.play?.since ?? 9) > 4,
+    start(S, c) { S.g = c.g; const w = c.g.ocean; S.env = w.scene.environmentIntensity; S.fill = w.fill.intensity; },
+    update(t, dt, S) { const w = S.g.ocean, k = smooth(2.3, 5.0, t) * smooth(8.55, 6.9, t); hole(S.g, 0.2, lerp(0.205, 0.105, k)); w.scene.environmentIntensity = S.env * lerp(1, 0.22, k); w.fill.intensity = S.fill * lerp(1, 0.1, k); },
+    stop(S) { const w = S.g.ocean; home(S.g); w.scene.environmentIntensity = S.env; w.fill.intensity = S.fill; },
+    act(t, a) { a.back = -0.35 * smooth(0.7, 1.4, t) * smooth(3.2, 2.5, t); a.crouch = 0.4 * smooth(3.6, 4.4, t) * smooth(7.2, 6.4, t); }, cues: [[0.2, 'whoosh', { size: 0.35, gain: 0.35, len: 2.2 }]], music: [[0, 'awe']],
+    shots: [{ cam(c, S, t) { const k = smooth(2.3, 5.2, t), D = lerp(33, 19 + 2.6 * (t - 3.0), k), a = lerp(c.tall ? 0.15 : 0.02, 0.2, k), P = c.r.root.position, up = lerp(6.6, 0.55, smooth(2.2, 4.9, t)), pitch = lerp(0.115, 0, k); c.p.set(P.x + Math.sin(a) * D, c.r.gy + up, P.z + Math.cos(a) * D);
+      c.l.set(P.x, c.r.gy + lerp(up + Math.tan(pitch) * D, 1.85, smooth(2.4, 5.0, t)), P.z); c.f = lerp(62, 24, k); c.low = 0.14; c.hand = 0.2; } }] },
+  { id: 'curl', kind: 'escape', to: 'valley', len: LEN, turn: TURN, out: 1.2, v: V, side: (t, a) => lerp(a, LINE(t), smooth(0, 1.2, t)), hole: (S) => [S.s0 + run(HIT), LINE(HIT), 1.5],
+    slow: (t) => 1 - 0.62 * smooth(HIT - 0.42, HIT - 0.22, t) * smooth(HIT + 0.62, HIT + 0.30, t),
+    async build(g, w) { const root = new THREE.Group(), W = breaker(w), F = foam(W); root.add(...W.all, F.wash, F.mist);
+      // once the fire has gone over him and the lens, nothing of the sea may come back between the hills: a dark shell closes the old world, and the hole has long taken all of it
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(20, 20, 12), new THREE.MeshBasicMaterial({ color: 0, side: 2, fog: false })); shell.frustumCulled = false; shell.renderOrder = -20; root.add(shell); return { root, W, F, g, w, shell, n: F.mist.geometry.instanceCount }; },
+    start(S, c, n) { S.w.apart = true; S.w.D = 0; S.s0 = n.s0; S.t = 0; S.pic = 0; S.back = null; const w = S.w, slow = S.g.level > 1, mirror = Object.getPrototypeOf(w).reflect;
+      // while the valley opens, the water shows what the wave throws back: on slow machines a new picture of it every third time is enough, and none once it has burnt away
+      w.reflect = function (...a) { if (S.t > HIT + 0.75 || slow && S.t > TURN && S.pic++ % 3) return; mirror.apply(this, a); }; hole(S.g, 0.03, 0.125); S.shut = clear(S.w, 640, 860); const q = S.g.quest; S.reel = Object.hasOwn(q, 'reel'); if (!S.reel) q.reel = () => {}; S.sun = S.w.sun.intensity; S.env = S.w.scene.environmentIntensity; S.fill = S.w.fill.intensity; },
+    update(t, dt, S, c) { S.t = t;
+      // inside the tunnel nobody sees the sky, the big wave far out, the lanterns: not drawn from the moment the hole opens
+      if (t > TURN) { const w = S.w; S.back ??= [w.sky, ...w.root.children.filter((o) => o !== S.root && o !== w.sea && !o.isLight)].map((o) => [o, o.visible]); for (const [o] of S.back) o.visible = false; }
+      S.shell.visible = t > TURN + 2.65; S.shell.position.copy(c.r.root.position).sub(S.w.root.position); const u = S.W.u, s = c.r.act?.s ?? c.r.s, front = t < CUT[0] || t >= CUT[1]; u.uF.value = t; u.uSb.value = Math.min(s + land(t), OUT - 1); u.uL.value = open(t); u.uSc.value = s + fell(t); u.uCl.value = lerp(22, 15, smooth(CUT[1], HIT, t)); u.uCx.value = foot(t); u.uK.value = wide(t); u.uNar.value = 0; u.uFine.value = 1; u.uRest.value = 1; u.uRough.value = 0; u.uLit.value = t < CUT[1] ? 1 : 2.4; u.uMist.value = t < CUT[0] ? 0 : t < CUT[1] ? 0 : 1; S.F.mist.geometry.instanceCount = t < CUT[1] ? S.n : S.n * 0.6 | 0; S.W.face(front, front ? s - 70 : s - 15, front ? s + 18 : s + 90);
+      const dark = smooth(1.6, 3.0, t) * (t < CUT[1] ? 1 : 0.7); S.w.sun.intensity = S.sun * lerp(1, 0.22, dark); S.w.scene.environmentIntensity = S.env * lerp(1, 0.40, dark); S.w.fill.intensity = S.fill * lerp(1, 0.3, dark);
+      if (S.shell.visible) { S.w.sea.visible = false; for (const o of S.root.children) o.visible = o === S.shell; }          // nothing of the sea can be seen any more, so nothing of it is drawn
     },
-    stop(S) { home(S.g); S.shut(); S.last.forEach((o) => { o.visible = true; }); if (!S.reel) delete S.g.quest.reel; S.w.sun.intensity = S.sun; S.w.scene.environmentIntensity = S.env; S.w.fill.intensity = S.fill; },
-    act(t, a) { a.back = -smooth(0.15, 0.6, t) * smooth(1.55, 1.1, t); a.duck = 0.9 * smooth(1.7, 2.2, t) * smooth(3.3, 2.7, t) + 0.8 * smooth(5.3, 5.8, t) * smooth(6.7, 6.3, t); a.crouch = 0.5 * smooth(3.0, 3.6, t) * smooth(6.9, 6.3, t); a.sprint = 1; a.roll = 0.16 * smooth(2.3, 2.8, t) * smooth(3.7, 3.2, t) - 0.12 * smooth(3.8, 4.3, t) * smooth(5.4, 4.8, t); },
-    cues: [[0, 'waveroll', { gain: 1, len: 7 }], [0.3, 'breathin', {}], [1.7, 'whoosh', { size: 1, len: 1.6, pan: 0.3 }], [4.3, 'heart', { len: 2.2 }], [6.2, 'wavebreak', (S, c) => c.at(OUT - 6, -4, 3)], [6.15, 'whoosh', { size: 0.7 }]], music: [[0, 'dread'], [1.7, 'chase']],
+    stop(S) { S.w.apart = false; S.w.D = 0; for (const [o, v] of S.back ?? []) o.visible = v; S.back = null; S.w.sea.visible = true; for (const o of S.root.children) o.visible = true; delete S.w.reflect; home(S.g); S.shut(); if (!S.reel) delete S.g.quest.reel; S.w.sun.intensity = S.sun; S.w.scene.environmentIntensity = S.env; S.w.fill.intensity = S.fill; },
+    act(t, a) {
+      const k = clamp((t - UP) / (DOWN - UP)), hit = t > DOWN ? Math.exp(-(t - DOWN) * 4) : 0; a.up = 4 * HIGH * k * (1 - k); a.pitch = 0.26 * (1 - 2 * k) * smooth(UP - 0.12, UP + 0.12, t) * smooth(DOWN + 0.10, DOWN - 0.12, t);
+      a.back = -smooth(0.2, 0.7, t) * smooth(1.9, 1.4, t) - 0.8 * smooth(DOWN + 0.35, DOWN + 0.75, t) * smooth(LEN - 0.9, LEN - 1.4, t); a.duck = 0.9 * smooth(2.4, 2.9, t) * smooth(4.0, 3.4, t) + 0.3 * hit; a.crouch = 0.6 * smooth(UP - 0.5, UP - 0.1, t) * smooth(UP + 0.3, UP, t) + 0.6 * hit; a.stand = 0.45 * smooth(UP, UP + 0.3, t) * smooth(DOWN + 0.1, DOWN - 0.1, t); a.sprint = t < DOWN ? 1 : 0; a.roll = 0.14 * smooth(2.5, 3.0, t) * smooth(3.8, 3.2, t) - 0.10 * smooth(3.6, 4.1, t) * smooth(UP, 4.6, t);
+    },
+    cues: [[0, 'waveroll', { gain: 1, len: 6 }], [0.3, 'breathin', {}], [CUT[0], 'whoosh', { size: 1, len: 1.6, pan: 0.3 }], [3.0, 'heart', { len: 2 }], [UP - 0.05, 'launch', { gain: 0.8 }], [HIT - 0.15, 'wavebreak', (S, c) => c.at(c.r.act.s - 12, 0, 3)], [HIT, 'whoosh', { size: 0.8 }], [DOWN, 'land', { size: 0.4, gain: 0.7 }]], music: [[0, 'dread'], [CUT[0], 'chase']],
     shots: [
-      { to: CUT[0], cam(c) { c.me(-2.3, 0.62, lerp(8.8, 7.0, c.k), c.p); c.me(1.5, lerp(2.0, 2.5, c.k), 0, c.l); c.f = 44; } },
-      { to: CUT[1], cam(c) { c.me(-2.6, 0.55, -5.4, c.p); c.me(1.2, lerp(3.6, 3.0, c.k), 6, c.l); c.f = 66; c.shake = 0.008; } },
-      { to: CUT[2], cam(c) { c.me(-2.4, 0.7, lerp(5.6, 4.6, c.k), c.p); c.me(0.9, 1.9, -2, c.l); c.f = 48; c.shake = 0.006; } },
-      { to: CUT[3], cam(c) { c.me(-1.0, 1.0, lerp(-12, -9, c.k), c.p); c.me(-1.7, 2.4, 12, c.l); c.f = 38; c.shake = 0.010; } },
-      { to: CUT[4], cam(c) { c.at(OUT + 11, -2.7, 0.4, c.p); c.me(0.5, 2.3, -1, c.l); c.f = 40; c.shake = 0.012; } },
-      { cam(c) { c.me(-2.1, 0.5, lerp(7.6, 5.4, c.k), c.p); c.me(1.0, lerp(3.4, 4.0, c.k), -6, c.l); c.f = 58; c.shake = lerp(0.010, 0.030, c.k); } },
+      { to: CUT[0], cam(c) { c.me(-2.3, 0.62, lerp(8.8, 7.0, c.k), c.p); c.me(1.5, lerp(2.0, 2.6, c.k), 0, c.l); c.f = 44; } },
+      { to: CUT[1], cam(c) { c.me(lerp(-2.4, -1.2, c.k), lerp(0.6, 1.0, c.k), lerp(-5.6, -8.6, c.k), c.p); c.me(lerp(1.0, -1.0, c.k), lerp(3.4, 2.5, c.k), 9, c.l); c.f = lerp(64, 46, c.k); c.shake = lerp(0.006, 0.012, c.k); } },
+      // to the end without a cut: ahead of him, the wave falling in behind; then once round him, and the fields open
+      { cam(c, S, t) { const k = AROUND(t), a = lerp(lerp(0.62, 0.42, smooth(CUT[1], HIT + 0.3, t)), Math.PI - 0.30, k), d = lerp(lerp(7.4, 6.4, smooth(CUT[1], HIT, t)), 4.8, k), up = c.r.act?.up ?? 0; c.me(-Math.sin(a) * d, lerp(0.75, 2.0, smooth(0, 0.5, k)) + 0.35 * up, Math.cos(a) * d, c.p); c.me(lerp(lerp(2.0, 1.2, smooth(HIT, DOWN, t)), 0, k), lerp(1.9, 1.5, k) + 0.55 * up, lerp(-2, 6, smooth(0.35, 1, k)) * (c.tall ? 1 - 0.72 * Math.abs(Math.sin(a)) * smooth(0, 0.2, k) : 1), c.l); c.f = lerp(50, 54, k); c.shake = 0.010 * smooth(HIT + 0.3, HIT, t) + 0.03 * Math.exp(-Math.max(0, t - DOWN) * 7) * (t > DOWN); } },
     ] },
 ];

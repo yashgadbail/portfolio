@@ -29,10 +29,10 @@
 //   FILM      riser       LONG 2. climbs and stops dead at its end: start it len seconds before the cut
 //             drop        the floor falls away, 1.6 s: put it on the cut or 0.1 s before a hit
 //             heart       LONG 2. his own heart, two beats a second     breathin   one sharp breath in, 0.5 s
-//   ALREADY THERE  stomp, roar, cry (raptor), chirp, snort, servo, clank, crane, wake, horn, gate, glitch, howl
+//   ALREADY THERE  stomp, roar, cry (raptor), chirp, snort, servo, clank, crane, wake, horn, gate, howl
 //
 // Music:  music: [[0, 'hush'], [1.6, 'chase']]   hush, dread, chase, awe, calm. Without it: escape is dread, then chase after a third; arrive and moment are awe.
-// The music finds its own way to the end of the scene: chase climbs and stops dead 0.2 s before the last picture, so that the glitch falls into silence. Do not add drums of your own.
+// The music finds its own way to the end of the scene: chase climbs and stops dead 0.2 s before he goes through the hole, so that the chord of the next world falls into silence. Do not add drums of your own.
 import { clamp } from './noise.js';
 import { drop as fall, sieve, burst, room, line, peak, throat, strike, ring } from './sound-make.js';
 const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), nz = () => Math.random() * 2 - 1, mix = (a, b, k) => a + (b - a) * k, has = Number.isFinite;

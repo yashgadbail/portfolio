@@ -5,7 +5,7 @@ import { Rig } from './bones.js';
 import { at, STEPS } from './land.js';
 import { nearest } from './ways.js';
 import { clamp, lerp, smooth } from './noise.js';
-import { GONE as GONE_, EAT as EAT_, HEM as HEM_, Ride, frame, pose, mix, sitOn, apply } from './rides.js';
+import { GONE as GONE_, EAT as EAT_, HEM as HEM_, Ride, Contact, frame, pose, mix, sitOn, apply } from './rides.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, z, -y);                    // from the Blender file's axes to ours
 const BB = V(0, 0.0956, 0.285), HT0 = V(0, -0.317, 0.759), HT1 = V(0, -0.256, 0.918), CR = 0.165, CR0 = 0.480, PX = 0.1455, WHEEL = 0.355;
@@ -64,8 +64,9 @@ export class Rider {
     this.wr = this.bike.getObjectByName('wheelR'); this.wf = this.bike.getObjectByName('wheelF'); this.crank = this.bike.getObjectByName('crank'); this.pedals = pedals.sort((a, b) => b.position.x - a.position.x); this.crank.position.copy(BB);
     this.crank0 = this.crank.quaternion.clone();
     R0.g = this.cycle; R0.update = () => { this.cycle.visible = R0.gone.value < 0.999; }; this.ride = R0; this.next = null; this.k = 0; this.acc = 0; this.hiker = new Body(this.bike, M.hiker, HIKER); this.suit = new Body(this.bike, M.astronaut, SUIT); this.bodies = [this.hiker, this.suit]; this.morph = 0;
+    this.contact = new Contact(this.root);
     for (const B of this.bodies) for (const w of B.wrist) w.at = this.steer.worldToLocal(this.bike.localToWorld(w.p.clone()));
-    this.s = 0; this.side = 0.55; this.v = 0; this.turn = 0; this.phase = 0; this.leanA = 0; this.steerA = 0; this.stand = 0; this.p = new THREE.Vector3(); this.t = 0; this.look = 0; this.bump = 0; this.tuck = 0; this.coast = 0; this.wet = 0; this.y0 = 0; this.wide = 2.9; this.hop = 0; this.up = 0; this.gy = 0; this.curve = 0; this.grade = 0; this.off = 0;
+    this.s = 0; this.side = 0.55; this.v = 0; this.turn = 0; this.phase = 0; this.leanA = 0; this.steerA = 0; this.stand = 0; this.p = new THREE.Vector3(); this.t = 0; this.look = 0; this.bump = 0; this.tuck = 0; this.coast = 0; this.wet = 0; this.y0 = 0; this.wide = 2.9; this.hop = 0; this.up = 0; this.gy = 0; this.curve = 0; this.grade = 0; this.off = 0; this.fly = 0; this.vy = 0; this.flown = 0; this.thud = 0; this.landed = null;
     // where he is headed: along the line forwards (1) or back (-1), or anywhere he likes (free)
     this.dir = 1; this.free = false; this.heading = 0; this.fix = 0; this.push = 0; this.idle = 9; this.still = 0; this.rest = false; this.uturn = null; this.boot = 0; this.way = { name: 'valley', at, roam: 5, soft: 1, ground: (x, z, s, side) => at(s, side, _n).y, base: (s) => at(s, 0, _n).y };
   }
@@ -77,10 +78,12 @@ export class Rider {
   /** sits on it at once */
   mount(name) { const n = this.rides[name]; if (!n) return; for (const q in this.rides) { this.rides[q].gone.value = 1; this.rides[q].g.visible = false; } n.gone.value = 0; n.g.visible = true; this.ride = n; this.next = null; this.k = 0; this.hop = 0; }
   /** a number of the vehicle, half way between two while one becomes the other */
-  of(f) { const a = f(this.ride.o); return this.next && !this.flash ? lerp(a, f(this.next.o), this.k) : a; }
+  of(f) { const a = f(this.ride.o); return this.next ? lerp(a, f(this.next.o), this.k) : a; }
   /** starts a tight turn on the spot he is, towards the side with more room */
   turnRound() { if (this.uturn || this.stop) return; const k = this.dir * this.side > 0 ? 1 : -1; this.uturn = { k, to: this.heading + Math.PI * k, t: 0 }; this.leave(); this.rest = false; }
   /** from the line into the open */
+  /** off a ramp, upwards with so many metres a second; he comes down by himself. landed(seconds in the air) is called when he is back on the ground */
+  launch(vy, landed) { if (this.act || this.fly > 0 || vy < 0.5) return false; this.vy = vy; this.fly = 1e-3; this.flown = 0; this.landed = landed ?? null; return true; }
   leave() { if (this.free) return; this.free = true; this.idle = 0; this.fix = 0; }
   /** back onto the line, in whichever direction he is looking */
   join(dir) { this.free = false; this.dir = dir; this.push = 0; this.steerA = 0; this.p.copy(this.way.at(this.s, this.side, _n)); this.fix = turnOf(this.heading - _n.heading - (dir < 0 ? Math.PI : 0)); }
@@ -131,11 +134,13 @@ export class Rider {
     const lift = W.name === 'valley' ? 0 : W.base(this.s + ds) - W.base(this.s - ds); this.grade = damp(this.grade, clamp((g1 - g0 - lift) / 1.8, -0.7, 0.7), 14, dt);
     let curve; if (this.free) curve = turnOf(this.heading - h0) / Math.max(dt, 1e-4) / Math.max(this.v, 1.6); else { W.at(this.s + 2.2 * D, this.side, _n); curve = turnOf(_n.heading - this.p.heading) / 2.2; } curve = this.curve = damp(this.curve, clamp(curve, -0.6, 0.6), this.free ? 7 : 30, dt);
     const loose = this.off * (0.4 + 0.6 * W.soft), rough = lerp(1, 0.35, this.wet); this.bump = damp(this.bump, (Math.sin(this.s * 9.1) * 0.35 + Math.sin(this.s * 23.7) * 0.25) * 0.006 * Math.min(1, this.v / 5) * (1 + loose * 2.2) * rough, 40, dt);
-    const air = act?.up ?? 0; this.root.position.set(x, y + this.bump * smooth(0.05, 0, air) + this.hop * 0.25 + air, z); this.root.rotation.set(0, this.heading, 0);
-    const want = clamp((curve * this.v * this.v) / 9.81 + this.steerA * -0.10 * Math.min(1, this.v / 3), -0.42, 0.42); this.leanA = damp(this.leanA, want * this.of((o) => o.lean ?? 1), 4.5, dt);
+    if (this.fly > 0) { if (act) this.fly = this.vy = 0; else { this.vy -= 8.2 * dt; this.fly += this.vy * dt; this.flown += dt; if (this.fly <= 0) { this.fly = 0; this.thud = Math.min(1, -this.vy / 7); this.vy = 0; const f = this.landed; this.landed = null; f?.(this.flown); } } } this.thud *= Math.exp(-5 * dt);
+    const air = (act?.up ?? 0) + this.fly; this.root.position.set(x, y + this.bump * smooth(0.05, 0, air) + this.hop * 0.25 + air, z); this.root.rotation.set(0, this.heading, 0);
+    const want = clamp((curve * this.v * this.v) / 9.81 + this.steerA * -0.10 * Math.min(1, this.v / 3), -0.42, 0.42); const most = this.of((o) => (o.pose === 'drive' ? 0.085 : 0.7)); this.leanA = damp(this.leanA, clamp(want * this.of((o) => o.lean ?? 1), -most, most), 4.5, dt);
     this.pitch = damp(this.pitch ?? 0, Math.atan(this.grade), 6, dt); this.stand = damp(this.stand, sprint && pedal ? 1 : 0, 4, dt); this.tuck = damp(this.tuck, smooth(6, 13, this.v), 2, dt); this.coast = damp(this.coast, pedal ? 0 : 1, 6, dt);
     this.ride.update(dt, this, curve); this.next?.update(dt, this, curve); const roll = this.v * dt / WHEEL; this.wr.rotation.x += roll; this.wf.rotation.x += roll;
-    if (pedal) this.phase += Math.max(this.v, 0.8) * dt / WHEEL / 2.55; const rock = Math.sin(this.phase) * 0.10 * this.stand; this.lean.rotation.set(this.pitch + (act?.pitch ?? 0), act?.yaw ?? 0, this.leanA + rock * (this.ride.o.pose ? 0 : 1) + (act?.roll ?? 0), 'YXZ');
+    if (pedal) this.phase += Math.max(this.v, 0.8) * dt / WHEEL / 2.55; const rock = Math.sin(this.phase) * 0.10 * this.stand; this.tip = damp(this.tip ?? 0, this.fly > 0 ? Math.max(-0.22, Math.min(0.26, this.vy * 0.045)) : 0, 7, dt); this.lean.rotation.set(this.pitch + this.tip + (act?.pitch ?? 0), act?.yaw ?? 0, this.leanA + rock * (this.ride.o.pose ? 0 : 1) + (act?.roll ?? 0), 'YXZ');
+    { const on = this.next && this.k > 0.5 ? this.next : this.ride; this.contact.update(on, this.next ? Math.abs(this.k * 2 - 1) : 1, air, this.pitch); }
     this.steer.rotation.y = clamp(curve * 1.1 * 0.9 - this.steerA * 0.10 - rock * 0.8 + (this.v < 2 ? Math.sin(t * 2.1) * 0.05 * smooth(2, 0.3, this.v) : 0), -0.6, 0.6);
     this.pose(dt, t, curve); this.boot = clamp(this.boot + (this.rest && this.v < 0.05 && !this.next && this.ride.name === 'cycle' ? dt / 0.5 : -dt / 0.35)); if (this.boot > 0) stand(this, smooth(0, 1, this.boot), t);
   }

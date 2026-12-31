@@ -35,7 +35,9 @@ export class Film {
     this.reset();
   }
   map(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-  reset() { this.t = -1; this.i = -1; this.on = false; this.lum = 0; this.light = new THREE.Color(0, 0, 0); this.u.uMode.value = 0; this.u.uLamp.value = 0; this.u.tPic.value = this.none; this.show = []; this.over = false; this.ending = false; }
+  reset() { this.t = -1; this.i = -1; this.on = false; this.lum = 0; this.light = new THREE.Color(0, 0, 0); this.u.uMode.value = 0; this.u.uLamp.value = 0; this.u.tPic.value = this.none; this.show = []; this.over = false; this.ending = false; this.waits = false; }
+  /** how bright the picture is that stands on the cloth before the show, 0..1 */
+  idle = 0;
   /** the reel is put together at the moment it starts, from what this visitor brought along */
   start() {
     const q = this.g.quest, won = q?.won instanceof Set ? q.won : null, shots = (q?.photos ?? []).filter((p) => p?.canvas?.width), S = [], add = (kind, last, o = {}) => S.push({ kind, last, ...o }); this.free();
@@ -50,6 +52,7 @@ export class Film {
   picture(shot) { const t = this.map(shot.canvas); this.photos.push(t); this.u.tPic.value = t; const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.canvas.width = x.canvas.height = 4; let c = [0.3, 0.3, 0.3]; try { x.drawImage(shot.canvas, 0, 0, 4, 4); const d = x.getImageData(0, 0, 4, 4).data; c = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < 64; i += 4) s += (d[i] / 255) ** 2.2; return s / 16; }); } catch { /* a picture from elsewhere cannot be read */ } this.tone = c; const a = shot.canvas.width / shot.canvas.height / (W / H); this.crop = a > 1 ? [1 / a, 1] : [1, a]; }
   cut(s) {
     const x = this.words.getContext('2d'), u = this.u; x.clearRect(0, 0, W, H); u.uShade.value = 0; this.tone = [0.012, 0.010, 0.008]; u.uFade.value = 1; u.tWords.value = this.tW;
+    if (s.kind === 'wait') { u.uMode.value = 1; u.uSweep.value = 0; this.tone = [0.36, 0.34, 0.31]; type(x, 'The last show', W / 2, H / 2 + 50, { size: 236, weight: 640, stretch: NARROW, align: 'center', max: W - 200, track: -1 }); type(x, 'Starts when you get here', W / 2, H / 2 + 148, { size: 56, weight: 520, align: 'center' }); }
     if (s.kind === 'dark') { u.uMode.value = 2; u.tPic.value = this.none; }
     if (s.kind === 'count') { u.uMode.value = 1; this.tone = [0.36, 0.34, 0.31]; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke(); x.lineWidth = 8; for (const r of [292, 258]) { x.beginPath(); x.arc(W / 2, H / 2, r, 0, 7); x.stroke(); } x.textBaseline = 'middle'; x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2, H / 2, 150, 0, 7); x.fill(); x.restore(); type(x, String(s.n), W / 2, H / 2 + 22, { size: 400, weight: 640, stretch: NARROW, align: 'center' }); x.textBaseline = 'alphabetic'; }
     if (s.shot) { this.picture(s.shot); u.uMode.value = 2; } else if (s.kind === 'title') { u.uMode.value = 2; u.tPic.value = this.none; }
@@ -61,7 +64,7 @@ export class Film {
   }
   /** dt: seconds. Returns true in the moment a new picture starts */
   update(dt, t) {
-    const u = this.u, lamp = this.on ? 1 : 0; u.uLamp.value += clamp(lamp - u.uLamp.value, -dt * 1.4, dt * 0.9); let fresh = false;
+    const u = this.u, still = !this.on && !this.show.length, lamp = this.on ? 1 : still ? this.idle : 0; if (still && this.idle > 0 && !this.waits) { this.waits = true; this.cut({ kind: 'wait' }); } u.uLamp.value += clamp(lamp - u.uLamp.value, -dt * 1.4, dt * 0.9); let fresh = false;
     if (this.on) {
       this.t += dt; let i = Math.max(0, this.i); while (i < this.show.length - 1 && this.t >= this.show[i + 1].at) i++; if (i !== this.i) { this.i = i; this.cut(this.show[i]); fresh = true; }
       const s = this.show[this.i], k = this.t - s.at, f = Math.min(1, k / s.last); if (s.kind === 'count') u.uSweep.value = k % 1; if (s.kind === 'roll') { u.uRoll.value.x = -H * 0.80 + k * 104; }

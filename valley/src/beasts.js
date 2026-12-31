@@ -2,8 +2,10 @@
 // Nothing here is a recorded clip. Every hoof is set down on the land and stays there while it carries weight; the legs reach for it, the trunk rides on the legs, neck, mane and tail follow the trunk.
 import * as THREE from 'three';
 import { dress } from './look.js';
-import { at, crop, height, roadDist, H, N, CELL, HALF, STEPS } from './land.js';
+import { at, H, N, CELL, HALF } from './land.js';
 import { clamp, lerp, smooth, rng } from './noise.js';
+import { Meadow, steer } from './valley-meadow.js';
+import { Herd, meadow } from './valley-race.js';
 
 const { sin, cos, atan2, abs, min, max, sqrt, exp, pow, floor, PI } = Math, TAU = PI * 2, hypot = (x, y) => sqrt(x * x + y * y);          // Math.hypot is ten times slower
 const frac = (x) => x - floor(x), wrap = (x) => x - floor(x + 0.5), turnOf = (a) => atan2(sin(a), cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - exp(-k * dt));
@@ -92,7 +94,7 @@ class Walker {
   update(dt) {
     const o = this.o, w = this.w, k = this.size, want = this.want, v0 = this.v; this.t += dt; this.since += dt;
     // ---- speed and direction, never faster than legs can manage
-    this.v += clamp(want.v - v0, -o.slow * dt, o.quick * (this.hurry ?? 1) * dt); const v = this.v, most = min(o.agile, o.grip / max(v, 0.5)) * smooth(0, 0.45, v); this.om = damp(this.om, clamp(want.om, -most, most), v > 3 ? 4 : 6, dt); this.yaw += this.om * dt; this.x += sin(this.yaw) * v * dt; this.z += cos(this.yaw) * v * dt;
+    this.v += clamp(want.v - v0, -o.slow * (this.brake ?? 1) * dt, o.quick * (this.hurry ?? 1) * dt); const v = this.v, most = min(o.agile * (this.nimble ?? 1), o.grip / max(v, 0.5)) * smooth(0, 0.45, v); this.om = damp(this.om, clamp(want.om, -most, most), v > 3 ? 4 : 6, dt); this.yaw += this.om * dt; this.x += sin(this.yaw) * v * dt; this.z += cos(this.yaw) * v * dt;
     // ---- which gait, how long a stride, how much of it on the ground
     const was = this.gait, [a, b] = o.speed; if (was === 0 && v > a) this.gait = 1; else if (was === 1) this.gait = v > b ? 2 : v < a * 0.8 ? 0 : 1; else if (was === 2 && v < b * 0.8) this.gait = 1;
     if (this.gait !== was) { this.shift = null; if (this.gait === 2) { this.since = 0; if (abs(this.om) > 0.05) this.lead = Math.sign(this.om); } } else if (this.gait === 2 && !o.leap && this.om * this.lead < -0.15 && this.since > 3) { this.lead = -this.lead; this.since = 0; this.shift = null; }   // a flying change
@@ -128,7 +130,7 @@ class Walker {
     const gf = (land(this.x + s * 0.40 * k, this.z + e * 0.40 * k) + land(this.x + s * 0.72 * k, this.z + e * 0.72 * k)) / 2, gr = (land(this.x - s * 0.42 * k, this.z - e * 0.42 * k) + land(this.x - s * 0.74 * k, this.z - e * 0.74 * k)) / 2; this.y = (gf + gr) / 2;
     const A = lerp(o.rock[0], o.rock[1], kr), cr = lerp(0.25, 0.19, kr) * TAU, cf = lerp(0.58, 0.575, kr) * TAU, yr = w0 * 0.018 * cos(2 * c - 2 * bh) - w1 * 0.036 * cos(2 * c - 2 * bh) - w2 * A * cos(c - cr), yf = -w0 * 0.014 * cos(2 * c - 2 * bh) - w1 * 0.034 * cos(2 * c - 2 * bh) - w2 * A * cos(c - cf);
     this.lean = damp(this.lean, clamp(atan2(this.v * this.om, 9.81) * 0.85, -0.24, 0.24), 5, dt); const lean = this.lean, bow = clamp(this.om * 0.2, -0.17, 0.17), slope = atan2(gr - gf, 1.14 * k), bank = 0.6 * atan2(land(this.x + e * 0.3, this.z - s * 0.3) - land(this.x - e * 0.3, this.z + s * 0.3), 0.6);
-    let sag = 0; for (const L of this.legs) if (!L.on && L.ph > 0.04 && L.ph < L.B * 0.7) sag = max(sag, L.over); this.sag = damp(this.sag, sag, 14, dt);
+    let sag = 0; for (const L of this.legs) if (!L.on && (go < 0.3 || L.ph > 0.04 && L.ph < L.B * 0.7)) sag = max(sag, L.over); this.sag = damp(this.sag, sag, 14, dt);
     const y = (yr + yf) / 2 - (o.hop ?? 0) * w2 * cos(2 * c - 0.24 * TAU) - this.mix(o.drop) * go - this.sag - 0.06 * this.low, pitch = (yr - yf) / 1.12 + slope * 0.92 + 0.055 * this.low, tuck = w2 * lerp(o.flex[0], o.flex[1], kr) * (cos(c - 0.98 * TAU) + 0.25), hip = w0 + 0.5 * w1;
     this.vy = damp(this.vy, (y - this.by) / max(dt, 1e-3), 30, dt); this.by = y; const slack = 0.07 * (this.legs[1].heel - this.legs[0].heel);
     sk.stand(this.mid, sin(lean) * 1.06 + 0.012 * w0 * cos(c - bh), y, 0, pitch, 0, bank - lean);
@@ -198,102 +200,39 @@ const STAG = {
 };
 
 // ------------------------------------------------------------------ what they do
-/** Room to move: for every two metres of a meadow, how far it is to the next thing an animal keeps clear of: water, road, fence, tree, sunflowers, a steep bank */
-class Meadow {
-  constructor(x0, z0, x1, z1, solids, road = 4.0, stones) {
-    const C = 2, n = (this.n = Math.ceil((x1 - x0) / C) + 1), m = (this.m = Math.ceil((z1 - z0) / C) + 1), D = (this.D = new Float32Array(n * m)); Object.assign(this, { x0, z0, C });
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const x = x0 + i * C, z = z0 + j * C, c = crop(x, z), edge = !i || !j || i === n - 1 || j === m - 1; D[j * n + i] = edge || (road && c.sun > 0.12) || c.sl > 0.42 || c.h < 0.8 ? 0 : road ? max(0, min(60, c.d - road)) : 60; }
-    const near = (k, q, d) => { if (D[q] + d < D[k]) D[k] = D[q] + d; };
-    for (let j = 1; j < m; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; near(k, k - 1, C); near(k, k - n, C); near(k, k - n - 1, C * 1.41); near(k, k - n + 1, C * 1.41); }
-    for (let j = m - 2; j >= 0; j--) for (let i = n - 2; i > 0; i--) { const k = j * n + i; near(k, k + 1, C); near(k, k + n, C); near(k, k + n + 1, C * 1.41); near(k, k + n - 1, C * 1.41); }
-    const hard = solids ? [...new Set([...solids.m.values()].flat())] : [];
-    for (const o of stones ?? []) { const g = o.m.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); for (let i = 0; i < o.n; i++) { const A = o.all, k = i * 16, q = hypot(hypot(A[k], A[k + 1]), A[k + 2]) * g.boundingSphere.radius; if (q > 0.4) hard.push([A[k + 12], A[k + 14], q * 0.8]); } }
-    for (const o of hard) { const [x, z, q] = o; if (x < x0 - 9 || x > x1 + 9 || z < z0 - 9 || z > z1 + 9) continue; const R = q + 9; for (let j = max(0, floor((z - R - z0) / C)); j <= min(m - 1, (z + R - z0) / C); j++) for (let i = max(0, floor((x - R - x0) / C)); i <= min(n - 1, (x + R - x0) / C); i++) { const k = j * n + i; D[k] = min(D[k], max(0, hypot(x0 + i * C - x, z0 + j * C - z) - q - 0.7)); } }
-  }
-  room(x, z) { const u = (x - this.x0) / this.C, v = (z - this.z0) / this.C, n = this.n; if (u < 0 || v < 0 || u >= n - 1 || v >= this.m - 1) return 0; const i = u | 0, j = v | 0, f = u - i, g = v - j, k = j * n + i, D = this.D; return (D[k] * (1 - f) + D[k + 1] * f) * (1 - g) + (D[k + n] * (1 - f) + D[k + n + 1] * f) * g; }
-}
-const R = rng(2024), rnd = (a, b) => a + (b - a) * R();
-/** looks in nine directions and takes the best one: towards the wish (wx, wz), away from what is in the way */
-function steer(h, M, wx, wz, herd, r) {
-  const v = h.v, wide = lerp(0.42, 0.20, smooth(2, 9, v)), far = 2.6 + v * 1.45; let best = 1e9, turn = 0, open = 0;
-  for (let k = -4; k <= 4; k++) {
-    const a = h.yaw + k * wide, dx = sin(a), dz = cos(a); let c = 1.2 * (1 - dx * wx - dz * wz) + 0.012 * k * k + 0.05 * abs(k * wide - h.want.om * 0.4), near = 9;
-    for (let q = 1; q <= 4; q++) { const d = far * q / 4, m = M.room(h.x + dx * d, h.z + dz * d); near = min(near, m); c += (m < 1.4 ? (1.4 - m) * 3.2 : 0) * (1.25 - q / 4.4) + (m < 4 ? (4 - m) * 0.05 : 0); }
-    for (const o of herd) { if (o === h) continue; const ox = o.x - h.x, oz = o.z - h.z; if (ox * ox + oz * oz > 500) continue; const ax = sin(o.yaw) * o.v - dx * v, az = cos(o.yaw) * o.v - dz * v; for (let T = 0.35; T < 1.7; T += 0.5) { const e = hypot(ox + ax * T, oz + az * T); if (e < 4.2) c += (4.2 - e) * 0.42; } const n = hypot(ox - dx * 1.6, oz - dz * 1.6); if (n < 3.0) c += (3.0 - n) * 0.9; }
-    if (r) for (let q = 0.5; q < 1.8; q += 0.55) { const X = r.x + r.vx * q - h.x - dx * v * q, Z = r.z + r.vz * q - h.z - dz * v * q, e = hypot(X, Z); if (e < 6.5) c += (6.5 - e) * 0.55; }
-    if (c < best) { best = c; turn = k * wide; open = near; }
-  }
-  h.want.om = turn * (v > 3 ? 1.9 : 1.5); h.open = open;
-}
-/** when a rider comes: [seconds they hesitate, metres to his side, metres ahead of him] */
-const PLACE = [[0.0, 7.0, 4.5], [0.35, 10.5, 9.0], [0.55, 8.2, 13.5], [0.8, 13.5, 1.0], [1.05, 12.0, 16.5]];
+/** the ribs go out and in as it breathes */
+/** the stag: metre, metres to the right */
+const STAND = [806, -2.0], BREATH = '#include <begin_vertex>\n{ float rib = smoothstep(-0.62, -0.10, position.z)*smoothstep(0.42, 0.12, position.z)*smoothstep(0.62, 0.92, position.y)*smoothstep(1.52, 1.22, position.y); transformed += vec3(normal.x, min(normal.y, 0.0), 0.0)*uAir*rib; }';
 
 export class Beasts {
   constructor(scene, M, stones) {
     this.stones = stones;          // flora.stones, if given: the herd goes round the big ones
     for (const n of ['horse', 'stag', 'swan']) dress(M[n], { photo: true }); const skinned = (o) => { let q; o.traverse((m) => { if (m.isSkinnedMesh) q = m; }); return q; }, horse = skinned(M.horse), stag = skinned(M.stag);
-    const coats = [[1, 1, 1], [0.50, 0.42, 0.38], [1.25, 1.12, 0.98], [0.74, 0.58, 0.48], [0.30, 0.28, 0.29]], wear = (src, coat) => { const m = src.material.clone(); if (coat) m.color.setRGB(...coat); m.onBeforeCompile = src.material.onBeforeCompile; m.customProgramCacheKey = src.material.customProgramCacheKey; return m; };
-    this.herd = coats.map((coat, i) => { const h = new Walker(new Skin(horse, wear(horse, coat), HORSE), HORSE), [s, side, turn] = [[1213, 8.5, 0.5], [1219, 14, -0.9], [1226, 9.5, 1.4], [1210, 17, 2.6], [1231, 16, -0.3]][i]; h.size = [1.02, 1.07, 0.98, 1.04, 1.08][i]; scene.add(h.root); at(s, side, Q); Object.assign(h, { i, mode: 'rest', mood: 'graze', wait: 0, due: rnd(3, 11), think: i * 0.03, hx: Q.x, hz: Q.z, hyaw: Q.heading + PI + turn, tx: Q.x, tz: Q.z, acc: 0, open: 9, low: 1, gaze: 0, swat: rnd(1, 5) }); h.place(Q.x, Q.z, h.hyaw); h.update(1 / 60); return h; });
-    const g = (this.stag = new Walker(new Skin(stag, wear(stag), STAG), STAG)); scene.add(g.root); at(1002, 0.7, Q); Object.assign(g, { mood: 'look', wait: 0, hx: Q.x, hz: Q.z, hyaw: Q.heading + PI + 1.15, think: 0, acc: 0, open: 9, gaze: 0, tx: 0, tz: 0 }); g.place(Q.x, Q.z, g.hyaw); g.update(1 / 60);
+    const coats = [[1, 1, 1], [0.50, 0.42, 0.38], [1.25, 1.12, 0.98], [0.74, 0.58, 0.48], [0.30, 0.28, 0.29]], wear = (src, coat, air) => { const m = src.material.clone(), old = src.material.onBeforeCompile, key = src.material.customProgramCacheKey(); if (coat) m.color.setRGB(...coat); m.onBeforeCompile = (s, r) => { old.call(src.material, s, r); if (air) { s.uniforms.uAir = air; s.vertexShader = 'uniform float uAir;\n' + s.vertexShader.replace('#include <begin_vertex>', BREATH); } }; m.customProgramCacheKey = () => key + (air ? 'air' : ''); return m; };
+    this.herd = coats.map((coat, i) => { const air = { value: 0 }, h = new Walker(new Skin(horse, wear(horse, coat, air), HORSE), HORSE); h.air_ = air; h.size = [1.02, 1.07, 0.98, 1.04, 1.08][i]; scene.add(h.root); return h; }); this.mind = new Herd(this.herd, (h, dt, D, i) => this.due(h, dt, D, i));
+    const g = (this.stag = new Walker(new Skin(stag, wear(stag), STAG), STAG)); scene.add(g.root); at(...STAND, Q); Object.assign(g, { mood: 'look', wait: 0, hx: Q.x, hz: Q.z, hyaw: Q.heading + PI + 1.15, think: 0, acc: 0, open: 9, gaze: 0, tx: 0, tz: 0 }); g.place(Q.x, Q.z, g.hyaw); g.update(1 / 60);
     const S0 = rng(12); this.swans = [[14, -252], [19.5, -249], [27, -256], [36, -262], [-6, -268]].map(([x, z]) => { const o = M.swan.clone(true); o.scale.setScalar(1.15 + S0() * 0.12); o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.layers.enable(1); } }); scene.add(o); return { o, x, z, r: 2.6 + S0() * 2.2, w: (0.045 + S0() * 0.03) * (S0() < 0.5 ? 1 : -1), k: S0() * 6.28, yaw: null }; });
-    this.r = { x: 0, z: 0, vx: 0, vz: 0, v: 0, ux: 0, uz: 1, still: 0, set: false }; this.tick = 0; this.alarm = 0; this.t = 0;
+    this.r = { x: 0, z: 0, vx: 0, vz: 0, v: 0, ux: 0, uz: 1, still: 0, set: false }; this.tick = 0; this.t = 0;
   }
   /** where the rider is and how he moves, whatever he does */
   watch(dt, rider) {
-    const r = this.r, p = rider.root.position, dx = p.x - r.x, dz = p.z - r.z; r.x = p.x; r.z = p.z; if (!r.set || dt > 0.2 || hypot(dx, dz) > 2.5) { r.set = true; r.vx = r.vz = r.v = 0; return r; } if (dt < 1e-3) return r;
+    const r = this.r, p = rider.root.position, dx = p.x - r.x, dz = p.z - r.z; r.x = p.x; r.z = p.z; if (!r.set || dt > 0.2 || hypot(dx, dz) > 2.5) { r.jump = r.set && hypot(dx, dz) > 25; r.set = true; r.vx = r.vz = r.v = 0; return r; } if (dt < 1e-3) return r;
     r.vx = damp(r.vx, dx / dt, 8, dt); r.vz = damp(r.vz, dz / dt, 8, dt); r.v = hypot(r.vx, r.vz); if (r.v > 0.6) { r.ux = r.vx / r.v; r.uz = r.vz / r.v; } r.still = r.v < 0.8 ? r.still + dt : 0; return r;
   }
   update(dt, t, rider) {
     const r = this.watch(dt, rider), solids = rider.way?.name === 'valley' ? rider.way.solids : null; this.tick++; this.t += dt;
-    if (!this.meadow || (solids && !this.known)) { this.known = !!solids; this.meadow = new Meadow(-346, -300, -186, -96, solids, 4.0, this.stones); this.glade = new Meadow(-300, -548, -96, -376, solids, 0); }
-    for (const h of this.herd) this.horse(h, dt, r); this.deer(this.stag, dt, r);
+    if (!this.meadow || (solids && !this.known)) { this.known = !!solids; this.meadow = meadow(solids, this.stones); this.glade = new Meadow(-130, -560, 130, -380, solids, 0); }
+    this.mind.update(dt, r, rider, this.meadow, window.__game); this.deer(this.stag, dt, r);
     // ---- swans: a slow round on the water, a push of the feet now and then
     for (const s of this.swans) { const k = s.k + s.w * t + 0.10 * sin(t * 0.21 + s.k * 3), x = s.x + cos(k) * s.r, z = s.z + sin(k) * s.r * 0.7, d = Math.sign(s.w), a = atan2(-sin(k) * d, cos(k) * d * 0.7); s.o.position.set(x, -0.40 + 0.010 * sin(t * 0.8 + s.k * 3), z); s.o.rotation.set(0.008 * sin(t * 0.7 + s.k), a + 0.05 * sin(t * 0.33 + s.k * 5), 0.010 * sin(t * 0.55 + s.k * 2), 'YXZ'); }
   }
   /** far away the body is moved less often; returns the seconds to catch up with, or 0 */
-  due(h, dt, D, i) { h.root.visible = D < 240; h.acc += dt; if (!h.root.visible) { h.acc = 0; return 0; } const every = D > 150 ? 4 : D > 95 ? 2 : 1; if ((this.tick + i) % every) return 0; const a = min(h.acc, 0.1); h.acc = 0; return a; }
-  horse(h, dt, r) {
-    const rx = r.x - h.x, rz = r.z - h.z, D = hypot(rx, rz), M = this.meadow, want = h.want, closing = r.v > 0.3 ? (-rx * r.vx - rz * r.vz) / max(D, 0.1) : 0; h.wait -= dt; h.due -= dt; h.think -= dt; let low = 0, alert = 0, look = 0, wx = 0, wz = 0, go = false;
-    // ---- what is on its mind
-    if (h.mood === 'graze' && ((D < 50 - h.i * 2.5 && r.v > 0.8) || D < 13)) { h.mood = 'notice'; h.wait = PLACE[h.i][0] * 0.9 + rnd(0, 0.35); }
-    else if (h.mood === 'notice' && h.wait < 0) { h.mood = 'look'; h.wait = rnd(5, 9); }
-    if (h.mood === 'look' && !this.since && r.v > 2.6 && D < (this.fear?.() ? 46 : 27) && (closing > 0.8 || r.v > 5)) { this.since = 0.001; this.bolt = !!this.fear?.(); for (const o of this.herd) if (hypot(o.x - r.x, o.z - r.z) < 70) { o.mood = 'off'; o.wait = PLACE[o.i][0] * 0.55; } const px = -r.uz, pz = r.ux; let q = 0; for (const o of this.herd) q += (o.x - r.x) * px + (o.z - r.z) * pz; this.side = q < 0 ? -1 : 1; }
-    if (h.mood === 'off' && h.wait < 0) { h.mood = 'run'; h.wait = 24; }
-    if ((h.mood === 'run' && (h.wait < 0 || (r.v < 2.0 && r.still > 0.4) || D > 62 || h.stuck > 0.7)) ) { h.mood = 'ease'; h.wait = 9; h.stuck = 0; this.rest(h); }
-    // he comes too close: they give way, calmly when he is calm
-    if (D < 10 && h.mood !== 'run' && h.mood !== 'off' && (r.v > 0.4 || D < 5)) { h.mood = 'yield'; h.wait = 1.6; } else if (h.mood === 'yield' && h.wait < 0 && D > 11) { h.mood = 'look'; h.wait = rnd(3, 6); h.tx = h.x; h.tz = h.z; }
-    if (h.mood === 'look' && h.wait < 0 && (D > 30 || r.still > 3 || r.v < 1.5)) { h.mood = 'graze'; h.due = rnd(4, 10); }
-    if (h.mood === 'ease' && (h.wait < -8 || hypot(h.tx - h.x, h.tz - h.z) < 2.5)) { h.mood = 'look'; h.wait = rnd(2, 6); }
-    if (h.mood === 'graze' && D > 110 && hypot(h.hx - h.x, h.hz - h.z) > 26) { h.mood = 'home'; h.tx = h.hx; h.tz = h.hz; } else if (h.mood === 'home' && (hypot(h.tx - h.x, h.tz - h.z) < 3 || D < 60)) { h.mood = 'graze'; h.due = rnd(4, 10); }
-    // ---- what it does
-    if (h.mood === 'graze') { low = 1; if (h.due < 0) { h.step = !h.step; h.due = h.step ? rnd(1.8, 3.6) : rnd(6, 14); const a = h.yaw + rnd(-0.7, 0.7); h.tx = h.x + sin(a) * 9; h.tz = h.z + cos(a) * 9; if (!h.step && R() < 0.3) { h.peek = rnd(2.5, 5); h.gaze = rnd(-0.9, 0.9); } for (const L of h.legs) { L.dx = rnd(-0.02, 0.03) * L.sx; L.dz = L.fore ? (L.sx * (h.i % 2 ? 1 : -1) * 0.13 + rnd(-0.05, 0.05)) : rnd(-0.09, 0.09); } h.relax = h.step ? -1 : R() < 0.5 ? (R() < 0.5 ? 0 : 1) : -1; } if (h.peek > 0) { h.peek -= dt; low = 0; look = h.gaze; alert = 0.4; } if (h.step) { want.v = 0.55; wx = h.tx - h.x; wz = h.tz - h.z; go = true; } else want.v = 0; }
-    else if (h.mood === 'notice') { low = 1; want.v = 0; h.step = false; h.peek = 0; }
-    else if (h.mood === 'look') { alert = 1; want.v = 0; h.relax = -1; const a = turnOf(atan2(rx, rz) - h.yaw); look = clamp(a, -1.15, 1.15); if (abs(a) > 1.5 && D < 40) { want.v = 0.6; wx = rx; wz = rz; go = true; } }
-    else if (h.mood === 'off') { alert = 1; want.v = 1.5; wx = r.ux; wz = r.uz; go = true; }
-    else if (h.mood === 'run') {
-      const side = PLACE[h.i][1], lead = PLACE[h.i][2], S = this.side, nx = -r.uz * S, nz = r.ux * S, along = -(rx * r.ux + rz * r.uz), e = lead - along, L = 8 + h.v * 1.9; wx = rx + r.ux * (lead + L) + nx * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); wz = rz + r.uz * (lead + L) + nz * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); if (along > lead - 6) { wx = wx * 0.5 + r.ux * L; wz = wz * 0.5 + r.uz * L; } want.v = clamp(this.bolt ? 12.5 - h.i * 0.4 : r.v + e * 0.45, 3.2, 13.5) * lerp(0.45, 1, smooth(0.5, 3.5, h.open)); go = true; h.stuck = h.open < 1.3 ? (h.stuck ?? 0) + dt : max(0, (h.stuck ?? 0) - dt); alert = 0.3;
-    } else if (h.mood === 'yield') { const k = 1 / max(D, 0.1), c = r.v > 0.6 ? (rx * r.uz - rz * r.ux > 0 ? 1 : -1) * 0.9 : 0; wx = -rx * k - r.uz * c; wz = -rz * k + r.ux * c; want.v = clamp(1.3 + r.v * 0.75 + (8 - D) * 0.35, 1.3, 9); go = true; alert = 0.6; }
-    else { const d = hypot(h.tx - h.x, h.tz - h.z); wx = h.tx - h.x; wz = h.tz - h.z; want.v = h.mood === 'home' ? (d > 45 ? 3.2 : 1.4) : clamp(min(h.v, d * 0.32 + 0.9) - 0.15, 1.2, 8); go = true; }
-    // nobody rides through a horse, and no horse walks through another one, a tree or into the lake
-    const rush = clamp(closing, 0, 12), shy = smooth(8.5 + rush * 0.8, 4.0 + rush * 0.3, D); h.hurry = rush > 2 && D < 14 ? 2.2 : 1; if (shy > 0 && r.v > 0.3 && h.mood !== 'notice' && h.mood !== 'graze') { const k = hypot(wx, wz) || 1, side = (rx * r.uz - rz * r.ux > 0 ? 1 : -1) * 0.8; wx = lerp(wx / k, -rx / D - r.uz * side, shy); wz = lerp(wz / k, -rz / D + r.ux * side, shy); want.v = max(want.v, min(12, (r.v + 1.2) * shy)); go = true; }
-    let px = 0, pz = 0; for (const o of this.herd) { if (o === h) continue; const X = h.x - o.x, Z = h.z - o.z, d = hypot(X, Z) || 0.01; if (d < 2.7) { px += X / d * (2.7 - d) * 1.6; pz += Z / d * (2.7 - d) * 1.6; } if (d < 5.5 && h.v > 1 && (-X * sin(h.yaw) - Z * cos(h.yaw)) / d > 0.75) want.v = min(want.v, max(0.8, o.v - 0.4 + (d - 3.4) * 1.2)); }
-    if (D < 3.0) { px -= rx / D * (3.0 - D) * 3; pz -= rz / D * (3.0 - D) * 3; } const m0 = M.room(h.x, h.z); if (m0 < 1.1) { px += (M.room(h.x + 1, h.z) - M.room(h.x - 1, h.z)) * (1.1 - m0) * 1.4; pz += (M.room(h.x, h.z + 1) - M.room(h.x, h.z - 1)) * (1.1 - m0) * 1.4; }
-    if (px || pz) { const l = hypot(px, pz), q = min(1, 3 / l) * 1.6 * dt; h.x += px * q; h.z += pz * q; if (l > 0.5 && want.v < 0.8) { want.v = 0.8; go = true; wx = px; wz = pz; } }
-    if (h.think < 0) { h.think = h.v > 3 ? 0.07 : 0.16; if (go) { const l = hypot(wx, wz) || 1; steer(h, M, wx / l, wz / l, this.herd, r); if (h.open < 1.2) want.v = min(want.v, max(1.0, h.v * 0.75)); } else want.om = 0; } else if (go && h.open < 1.2) want.v = min(want.v, max(1.0, h.v));
-    if (h.i === 0 && this.since) { this.since += dt; if (this.since > 14 && !this.herd.some((o) => o.mood === 'run' || o.mood === 'off')) this.since = 0; }
-    // ---- and how it looks doing it
-    h.low = damp(h.low, low, low ? 1.5 : 3.2, dt); h.alert = damp(h.alert, alert, 4, dt); h.look = damp(h.look, look + (low ? 0.22 * sin(this.t * 0.31 + h.i * 1.7) : 0), 2.6, dt); h.swat -= dt; if (h.swat < 0) h.swat = rnd(2.5, 8); const w = 1.5 - h.swat; h.swish = h.v < 2 && w > 0 ? 0.5 * sin(w * 6.3) * sin(PI * clamp(w / 1.5)) : 0;
-    for (let i = 0; i < 2; i++) h.legs[i].heel = damp(h.legs[i].heel, h.relax === i && !h.walking && h.v === 0 ? 1 : 0, 2.5, dt);
-    if (D > 240 && h.root.visible && hypot(h.hx - r.x, h.hz - r.z) > 240) { h.place(h.hx, h.hz, h.hyaw); h.mood = 'graze'; h.step = false; h.tx = h.hx; h.tz = h.hz; this.since = 0; }
-    const a = this.due(h, dt, D, h.i); if (a) h.update(a); h.mode = h.v > 2.4 ? 'go' : 'rest';
-  }
-  /** a quiet place to stop: roomy, ahead, away from the road and from the others */
-  rest(h) { let best = -1e9; for (let i = 0; i < 26; i++) { const a = h.yaw + rnd(-1.5, 1.5), d = rnd(14, 40), x = h.x + sin(a) * d, z = h.z + cos(a) * d, m = this.meadow.room(x, z); let c = min(m, 7) - abs(a - h.yaw) * 1.3 - abs(d - 26) * 0.05 + min(roadDist(x, z), 22) * 0.12; for (const o of this.herd) if (o !== h) c -= max(0, 6 - hypot(o.tx - x, o.tz - z)) * 1.5; if (m > 2.5 && c > best) { best = c; h.tx = x; h.tz = z; } } if (best < -1e8) { h.tx = lerp(h.x, -285, 0.4); h.tz = lerp(h.z, -200, 0.4); } }
+  due(h, dt, D, i) { h.root.visible = D < 240; h.acc += dt; if (!h.root.visible) { h.acc = 0; return 0; } const every = D > 110 ? 2 : 1; if ((this.tick + i) % every) return 0; const a = min(h.acc, 0.1); h.acc = 0; return a; }
   /** the stag lets you come close once, then he is gone */
   deer(g, dt, r) {
     const rx = r.x - g.x, rz = r.z - g.z, D = hypot(rx, rz), want = g.want; g.wait -= dt; g.think -= dt; let look = 0, alert = 0, go = false, wx = 0, wz = 0; const a = turnOf(atan2(rx, rz) - g.yaw);
     if (g.mood === 'look' && (D < 24 && r.v > 1 || D < 11)) { g.mood = 'flee'; g.wait = 4.2; }
-    if (g.mood === 'flee') { const k = 1 / max(D, 0.1), n = at(1002, 0, Q).heading; if (g.wait > 2.6) { wx = -rx * k * 0.6 + cos(n) * 1.0; wz = -rz * k * 0.6 - sin(n) * 1.0; } else { wx = -rx * k; wz = -rz * k; } want.v = 10.5; go = true; if (g.wait < 0 && D > 42 || g.wait < -4) { g.mood = 'slow'; g.wait = 3.5; } }
+    if (g.mood === 'flee') { const k = 1 / max(D, 0.1), n = at(...STAND, Q).heading; if (g.wait > 2.6) { wx = -rx * k * 0.5 - cos(n); wz = -rz * k * 0.5 + sin(n); } else { wx = -rx * k; wz = -rz * k; } want.v = 10.5; go = true; if (g.wait < 0 && D > 42 || g.wait < -4) { g.mood = 'slow'; g.wait = 3.5; } }
     else if (g.mood === 'slow') { wx = sin(g.yaw); wz = cos(g.yaw); want.v = g.wait > 1.5 ? 3 : g.wait > 0 ? 1.4 : 0; go = g.wait > 0; if (g.wait < -0.5) { g.mood = 'look'; } }
     else { want.v = 0; want.om = 0; if (D < 90) { look = clamp(a, -1.2, 1.2); alert = 1; } else look = 0.6 * sin(this.t * 0.23); }
     if (g.think < 0) { g.think = 0.07; if (go) { const l = hypot(wx, wz) || 1; steer(g, this.glade, wx / l, wz / l, this.none ??= [], r); if (g.open < 1.2) want.v *= 0.6; } }
@@ -301,4 +240,4 @@ export class Beasts {
     const s = this.due(g, dt, D, 3); if (s) g.update(s);
   }
 }
-export { Skin, Walker, HORSE, STAG, Meadow, land };
+export { Skin, Walker, HORSE, STAG, land };

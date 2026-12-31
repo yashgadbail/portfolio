@@ -1,4 +1,4 @@
-// The scenes of the scrapyard. The sleepers wake up behind him, one pair of eyes after the other, faster than he can ride; a crane arm closes the lane, and there is just room for a man who lays his motorcycle down.
+// The scenes of the scrapyard. The sleepers wake up behind him, one pair of eyes after the other, faster than he can ride; a crane arm closes the lane, and there is just room for a man who lays his motorcycle down. On the other side of it the hole into the city burns, and he slides into that.
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng } from '../noise.js';
 import { at } from '../land.js';
@@ -14,13 +14,13 @@ const span = (a, b, c, d, t) => smooth(a, b, t) * (1 - smooth(c, d, t));
 const through = (K, k) => { const n = K.length - 1, x = clamp(k) * n, i = Math.min(n - 1, Math.floor(x)), f = x - i, a = K[Math.max(0, i - 1)], b = K[i], c = K[i + 1], d = K[Math.min(n, i + 2)]; return b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a))); };
 
 // ---------- the escape in numbers: everything else is worked out from these
-const EDGE = 2720, LEN = 8.0, HIT = 5.45, DEEP = 52 * Math.PI / 180;       // HIT: the arm is over his head
-const speed = (t) => 12 + 8 * smooth(3.4, 4.5, t) - 6.5 * smooth(5.0, 5.9, t) + 2.2 * smooth(6.5, 7.7, t);
-const tilted = (t) => span(4.82, 5.24, 5.86, 6.42, t);
+const EDGE = 2720, LEN = 10.1, HIT = 5.45, TURN = HIT - 0.95, DEEP = 52 * Math.PI / 180;       // HIT: the arm is over his head. TURN: the hole opens, 1.3 seconds before he is in the middle of it
+const speed = (t) => 12 + 8 * smooth(3.4, 4.5, t) - 6.5 * smooth(5.0, 5.9, t) - 5.5 * smooth(6.0, 8.8, t);
+const tilted = (t) => span(4.82, 5.24, 5.84, 6.30, t);
 const lane = (t) => 0.15 * Math.sin(t * 1.1) - 0.35 * smooth(3.0, 3.5, t) + 0.15 * smooth(4.2, 5.2, t);
 /** where he is at any second of it */
 const RUN = (() => { const n = Math.ceil(LEN * 120), D = [0]; for (let i = 0; i < n; i++) D.push(D[i] + speed((i + 0.5) / 120) / 120); const far = D[n], s1 = EDGE - 1.5 * speed(LEN) + 0.05; return { s0: s1 - far, s: (t) => { const u = clamp(t, 0, LEN) * 120, i = Math.min(n - 1, Math.floor(u)); return s1 - far + lerp(D[i], D[i + 1], u - i) + Math.max(0, t - LEN) * speed(LEN); } }; })();
-const GATE = RUN.s(HIT) + 0.15, UNDER = 1.13, PIVOT = 9.4;                  // the metre of the arm, how high it hangs over the lane, how far beside the lane it turns
+const GATE = RUN.s(HIT) + 0.15, UNDER = 1.13, PIVOT = 9.4, HOLE = RUN.s(TURN + 1.3) + 0.2;                  // the metre of the arm, how high it hangs over the lane, how far beside the lane it turns
 
 // ---------- robots that run
 /** a way through the yard: starts at an angle to the lane and swings into it. alpha: 0 along the lane, + to the right */
@@ -44,11 +44,13 @@ function prints(far, P, t0, end = [0.10, -0.06]) {
   const vAt = (() => { const T = []; for (let t = t0; t < t0 + 11; t += 0.02) T.push(P(t)); return (d) => T.find((q) => q[0] >= d) ?? [far, 0, 0]; })(), X = [0.5], S = [0.5]; while (X.length < 80) { const [, v, a] = vAt(X.at(-1)), L = clamp((a < -6 ? 0.42 : 0.55) + 0.145 * v, 0.5, 2.6); if (X.at(-1) + L * 0.6 > far) break; X.push(X.at(-1) + L); S.push(L); }
   const k = far / X.at(-1), L = [{ i: 0, x: 0.05, land: -9, off: 0.36 }, { i: 1, x: -0.05, land: -9, off: 0.10 }]; X.forEach((x, n) => { const [, , a] = vAt(x * k), l = S[n]; L.push({ i: (n + 1) % 2, x: x * k, land: x * k - (a < -6 ? 0.40 : Math.min(0.30, l * 0.42)), off: x * k + (a < -6 ? 0.20 : Math.min(0.43, l * 0.5)) }); });
   // the last two stay
-  const q = L.at(-1), r = L.at(-2); q.x = far + end[0]; q.land = Math.min(q.x - 0.2, far - 0.12); q.off = 1e9; L.push({ i: r.i, x: far + end[1], land: far - 0.01, off: 1e9 }); r.off = Math.min(r.off, far - 0.28); return L;
+  const q = L.at(-1), r = L.at(-2); q.x = far + end[0]; q.land = Math.min(q.x - 0.2, far - 0.12); q.off = 1e9; L.push({ i: r.i, x: far + end[1], land: far - 0.01, off: 1e9 }); r.off = Math.min(r.off, far - 0.28); for (const s of L) s.wide = 0.135 - 0.05 * smooth(2.0, 8, vAt(clamp(s.land, 0, far))[1]); return L;
 }
 const IRON = [0.105, 0.102, 0.098], SWING = { z: [-0.30, -0.50, -0.16, 0.36, 0.30], y: [0.20, 0.50, 0.55, 0.40, 0.156], tip: [0.75, 1.25, 0.85, 0.05, 0.06] }, STEP = { z: [-0.24, -0.20, 0.0, 0.24, 0.28], y: [0.19, 0.25, 0.22, 0.20, 0.156], tip: [0.55, 0.60, 0.20, -0.18, -0.05] };
+/** weak devices: fewer of them at a time, and only those close by throw a shadow */
+let LEAN = false;
 class Bot extends Human {
-  /** the same robots play in all three scenes: what each of them does in one of them, to be taken up again when it begins */
+  /** the same robots play in both scenes: what each of them does in one of them, to be taken up again when it begins */
   keep() { const { a, path, far, pace, plants, halt, kind, s, side, turn } = this; return { a, path, far, pace, plants, halt, kind, s, side, turn, at: this.root.position.clone(), ry: this.root.rotation.y }; }
   take(k) { const { at: p0, ry, ...o } = k; Object.assign(this, o); this.seen = undefined; this.root.position.copy(p0); this.root.rotation.y = ry; }
   /** a: { wake, go, top, far | end, side1, alpha, rise } ; without go he only wakes up and looks */
@@ -60,7 +62,7 @@ class Bot extends Human {
   get skull() { return (this.sk ??= this.g.b.head ? 'head' : 'head_1'); }
   /** where foot i is, seen from the hips; k > 0 while it is in the air */
   leg(i, D, m, out) {
-    let n = null, o = null; for (const s of this.plants) if (s.i === i) { if (s.land <= D) n = s; else { o = s; break; } } const loc = (s, x = 0) => { this.path.at(s.x, _w, (i ? 1 : -1) * (0.135 - 0.05 * m)); return this.local(_w, _u); };
+    let n = null, o = null; for (const s of this.plants) if (s.i === i) { if (s.land <= D) n = s; else { o = s; break; } } const loc = (s, x = 0) => { this.path.at(s.x, _w, (i ? 1 : -1) * s.wide); return this.local(_w, _u); };
     if (!o || D <= n.off) { const b = n.off < 1e8 ? smooth(n.off - 0.30, n.off, D) : 0, tip = lerp(0.55, 0.78, m) * b * (D > 0.01 ? 1 : 0); loc(n); out.z = _u.z + 0.12 * (1 - Math.cos(tip)) + this.ankle[i].y * Math.sin(tip); out.x = _u.x; out.y = _u.y + this.sole(i, tip); out.tip = tip; out.air = 0; return out; }
     const k = clamp((D - n.off) / (o.land - n.off)), z = lerp(through(STEP.z, k), through(SWING.z, k), m), y = lerp(through(STEP.y, k), through(SWING.y, k), m), tip = lerp(through(STEP.tip, k), through(SWING.tip, k), m), z0 = lerp(STEP.z[0], SWING.z[0], m), z1 = lerp(STEP.z[4], SWING.z[4], m), tp = lerp(0.55, 0.78, m);
     loc(n); const ax = _u.x, ay = _u.y; loc(o); const bx = _u.x, by = _u.y, e0 = (1 - k) ** 2, e1 = k * k, off0 = (n.x - n.off) + 0.12 * (1 - Math.cos(tp)) + this.ankle[i].y * Math.sin(tp) - z0, off1 = (o.x - o.land) - z1; out.set(lerp(ax, bx, smooth(0, 1, k)), y + lerp(ay, by, k) + e0 * (this.sole(i, tp) - lerp(STEP.y[0], SWING.y[0], m)), z + e0 * off0 + e1 * off1); out.tip = lerp(tip, tp, Math.max(0, 1 - k * 6)); out.air = k; return out;
@@ -71,10 +73,10 @@ class Bot extends Human {
   /** everything about him at second t. eye: what he looks at */
   live(t, eye, cam, high) {
     // those far away move in every second picture only, each half of them in turn
-    const F = this.root.position; if (this.seen !== undefined && t > this.seen && t - this.seen < 0.020 && (cam.x - F.x) ** 2 + (cam.z - F.z) ** 2 > 400) return; this.seen = t;
+    const F = this.root.position; if (this.seen !== undefined && t > this.seen && t - this.seen < 0.020 && (cam.x - F.x) ** 2 + (cam.z - F.z) ** 2 > (LEAN ? 100 : 400)) return; this.seen = t;
     const a = this.a, T = (this.T = Math.max(0, t - a.wake)); this.awake = T > 0; this.idle = t + this.i; this.on.value = T <= 0 ? 0 : T < 0.42 ? (Math.sin(T * 71 + this.i) > -0.2 ? 0.9 : 0.1) * smooth(0, 0.12, T) : 1; this.pulse.value = 0.35 * Math.exp(-3 * T) * (T > 0 ? 1 : 0);
     if (a.go === undefined) { this.look(eye, smooth(0.25, 0.8, T)); this.T = T * (a.quick ?? 1.6); this.pose(0); } else this.run(t, eye);
-    const R = this.root.position, d = Math.hypot(cam.x - R.x, cam.y - high - R.y, cam.z - R.z), n = d > 9 ? 1 : 0; if (this.lod[1]) { this.lod[0].visible = !n; this.lod[1].visible = !!n; } const on = d < 32; if (on !== this.dark) { this.dark = on; for (const m of this.lod) m.castShadow = on; }
+    const R = this.root.position, d = Math.hypot(cam.x - R.x, cam.y - high - R.y, cam.z - R.z), n = d > 9 ? 1 : 0; if (this.lod[1]) { this.lod[0].visible = !n; this.lod[1].visible = !!n; } const on = d < (LEAN ? 11 : 32); if (on !== this.dark) { this.dark = on; for (const m of this.lod) m.castShadow = on; }
   }
   run(t, eye) {
     const g = this.g, a = this.a, [D, v, acc] = this.pace(t), T = this.T, m = smooth(2.0, 8, v), mv = smooth(0, 1.4, v); this.path.at(D, _p); this.root.position.set(_p.x, this.w.h(_p.x, _p.z), _p.z); this.root.rotation.y = _p.h; this.look(eye, smooth(0.08, 0.5, T)); g.reset();
@@ -90,8 +92,9 @@ class Bot extends Human {
       if (E.climb) { const c = smooth(0.24, 0.74, q0), f = smooth(0.52, 1.00, q0), o = smooth(0.92, 1.45, q0); P.y += 0.33 * c + 0.07 * f + 0.12 * o; P.z += 0.08 * c + 0.05 * f + 0.14 * o; pt += 0.20 * c + 0.12 * o; sp += 0.10 * c; tilt += -0.10 * f;
         for (const n of [0, 1]) { F[n].y += 0.30 * c + 0.10 * o; F[n].z -= 0.08 * c; F[n].tip = lerp(F[n].tip, 0.75, c); } F[0].x = lerp(F[0].x, 0.22, f); F[0].y = lerp(F[0].y, yc + 1.29 + this.sole(0, 0.25), f) + 0.06 * Math.sin(Math.PI * f); F[0].z = lerp(F[0].z, zc + 0.02, f); F[0].tip = lerp(F[0].tip, 0.25, f); } }
     // out of the scrap: hands on the ground, feet under him, up
-    let rise = 1, G = 0, pole = 0; if (a.rise !== undefined) { rise = clamp((t - a.rise) / 0.85); const x = 1 - smooth(0, 0.55, rise), y = 1 - smooth(0.30, 1, rise), from = V(0, lerp(0.42, 0.135, x), lerp(-0.16, -0.42, x)); P.lerp(from, y); pt = lerp(pt, lerp(0.55, -0.30 + 0.14 * hd, x), y); sp = lerp(sp, lerp(0.35, 0.30 - 0.2 * hd, x), y); ch = lerp(ch, 0.20, y); G = 1 - smooth(0.30, 0.62, rise); pole = x;
-      if (x > 0) { const l = 1 - smooth(0.05, 0.50, rise), arc = Math.sin(Math.PI * l) * 0.05; F[0].x = lerp(F[0].x, 0.21, l); F[0].z = lerp(F[0].z, 0.34, l); F[0].tip = -1.12 * l; F[0].y = lerp(F[0].y, this.sole(0, -1.12) - 0.004, l) + arc; const r = 1 - smooth(0.35, 0.75, rise); F[1].x = lerp(F[1].x, -0.17, r); F[1].z = lerp(F[1].z, 0.08, r); F[1].y += Math.sin(Math.PI * r) * 0.04; } }
+    let rise = 1, G = 0, pole = 0; if (a.rise !== undefined) { rise = clamp((t - a.rise) / 1.45); const x = 1 - smooth(0, 0.55, rise), y = 1 - smooth(0.30, 1, rise), from = V(0, lerp(0.42, 0.135, x), lerp(-0.16, -0.42, x)); P.lerp(from, y); pt = lerp(pt, lerp(0.55, -0.30 + 0.14 * hd, x), y); sp = lerp(sp, lerp(0.35, 0.30 - 0.2 * hd, x), y); ch = lerp(ch, 0.20, y); G = 1 - smooth(0.30, 0.62, rise); pole = x;
+      if (x > 0) { const l = 1 - smooth(0.05, 0.50, rise), arc = Math.sin(Math.PI * l) * 0.09; F[0].x = lerp(F[0].x, 0.21, l); F[0].z = lerp(F[0].z, 0.34, l); F[0].tip = -1.12 * l; F[0].y = lerp(F[0].y, this.sole(0, -1.12) - 0.004, l) + arc; }
+      if (rise < 0.75) { const r = 1 - smooth(0.35, 0.75, rise); F[1].x = lerp(F[1].x, -0.17, r); F[1].z = lerp(F[1].z, 0.08, r); F[1].y += Math.sin(Math.PI * r) * 0.07; } }
     // the head does not bob, sway or turn away: it is held on him
     const all = pt + sp + ch, y = this.yaw, x = this.pitch, still = smooth(0.1, 0.5, T); g.place('pelvis', P); g.turn('pelvis', pt, tw * 0.9 + Y * 0.3, tilt); g.turn('spine', sp, y * 0.10 - tw * 1.1 + Y * 0.35, -tilt * 0.7); g.turn('chest', ch, y * 0.16 - tw * 1.3 + Y * 0.35, -tilt * 0.5); const hold = clamp(all, -0.2, 0.95) * still; g.turn('neck', nk + x * 0.4 - hold * 0.45, y * 0.30 + tw * 0.7 - Y * 0.4, 0); g.turn(this.skull, he + x * 0.6 - hold * 0.5, y * 0.44 + tw * 0.6 - Y * 0.6, 0);
     for (const i of [0, 1]) {
@@ -123,7 +126,7 @@ class Glare {
 const LEG = [['FL', 1, 1, 0.50], ['FR', -1, 1, 0.62], ['RL', 1, -1, 0.0], ['RR', -1, -1, 0.10]], A1 = 0.235, A2 = 0.276, STRIDE = 2.3;
 class Hound extends Dog {
   /** twenty small parts: far away the smallest are left out, and only the big ones throw a shadow */
-  shade(d) { const n = d < 9 ? 2 : d < 24 ? 1 : 0; if (n === this.dark) return; this.dark = n; this.body.traverse((m) => { if (!m.isMesh) return; const c = m.geometry.index?.count ?? 0; m.castShadow = n > 0 && c > (n === 2 ? 1700 : 9000); m.visible = n === 2 || c > 1400; }); }
+  shade(d) { const n = d < (LEAN ? 5 : 9) ? 2 : d < (LEAN ? 12 : 24) ? 1 : 0; if (n === this.dark) return; this.dark = n; this.body.traverse((m) => { if (!m.isMesh) return; const c = m.geometry.index?.count ?? 0; m.castShadow = n > 0 && c > (n === 2 ? 1700 : 9000); m.visible = n === 2 || c > 1400; }); }
   plot(a) { this.a = a; let s = a.s; if (a.meet) { const D = pace(a.go, a.top, 999, a)(a.meet[0])[0]; s = RUN.s(a.meet[0]) + a.meet[1] - D * 0.96; } this.path = new Path(s, a.side, a.alpha, a.side1, 130); this.far = a.end ? this.path.to(a.end) : a.far ?? 60; this.pace = pace(a.go, a.top, this.far, a); return this; }
   live(t, eye, cam, high) {
     const a = this.a, T = Math.max(0, t - a.wake), [D, v, acc] = this.pace(t), up = smooth(0.1, 0.55, T), m = smooth(0.4, 5, v); this.awake = T > 0; this.on.value = T > 0 ? 1 : 0; this.pulse.value = Math.exp(-3 * T) * (T > 0 ? 1 : 0); this.path.at(D, _p); this.root.position.set(_p.x, this.w.h(_p.x, _p.z), _p.z); this.root.rotation.y = _p.h;
@@ -188,26 +191,35 @@ function cast(g, w) {
 }
 /** no water where he slides: sparks and puddles do not go together. Gives back what puts it there again */
 function dry(o, a, b) { const W = o.map.image.width, H = o.map.image.height, at_ = (s) => (s - o.s0) / (o.s1 - o.s0) * (W - 1), i0 = Math.floor(at_(a - 4)), i1 = Math.ceil(at_(b + 4)), old = o.D.slice(); for (let i = i0; i <= i1; i++) { const s = o.s0 + i / (W - 1) * (o.s1 - o.s0), k = smooth(a - 4, a, s) * (1 - smooth(b, b + 4, s)); for (let j = 0; j < H; j++) { const n = j * W + i; o.D[n] = Math.min(o.D[n], lerp(255, 96, k)); } } o.map.needsUpdate = true; return () => { o.D.set(old); o.map.needsUpdate = true; }; }
+/** what the hole has swallowed whole is not drawn any more: nobody sees it. And once it has taken everything around the eye, the shadows of the yard stay as they are */
+function swallow(S, x, t) {
+  const w = S.w, R = x.r * 0.78, inside = (p, r) => R > Math.hypot(p.x - x.c.x, p.z - x.c.z) + r, on = !!x.now && R > 0; for (const b of S.bots) if (b.root.visible && on && inside(b.root.position, 2.0)) b.root.visible = false; for (const b of S.dogs) if (b.root.visible && on && inside(b.root.position, 1.3)) b.root.visible = false;
+  S.gate.g.visible = !(on && inside(S.gate.g.position, S.gate.tip + 1)); { const v = !(on && inside(w.bus.position, 9)); w.bus.visible = v; for (const m of w.sling) m.visible = v; } S.took = on && inside(S.r.root.position, 3.4); w.light.shadow.autoUpdate = !(on && (x.bare > 14 || LEAN && t > TURN + 1.75));
+}
 const heading = (r) => _q.set(-Math.sin(r.heading), 0, -Math.cos(r.heading));
 
 /** who chases him. meet: [second, metres ahead of him at that second]; end: the metre where he stops */
 const CAST = [
   // the hand on the right, and the one on the left
-  { side: 7.2, alpha: -1.2, side1: 0.72, go: 0.95, top: 14.2, meet: [3.45, -0.62], end: GATE - 0.98, grab: 1, fin: { t: 7.0, hold: 1, yaw: 0.10 } },
-  { side: -6.4, alpha: 1.15, side1: -1.60, go: 0.90, top: 14.0, meet: [3.45, -2.0], end: GATE - 2.0, fin: { t: 7.15, low: 0.34, yaw: 0.16 } },
+  { side: 7.2, alpha: -1.2, side1: 0.72, go: 0.95, top: 14.2, meet: [3.45, -0.62], end: GATE - 0.98, grab: 1, fin: { t: 6.0, hold: 1, yaw: 0.10 } },
+  { side: -6.4, alpha: 1.15, side1: -1.60, go: 0.90, top: 14.0, meet: [3.45, -2.0], end: GATE - 2.0, fin: { t: 6.0, low: 0.34, yaw: 0.16 } },
   // the one that nearly has him. He is the one that will not leave it at that
-  { side: -6.2, alpha: 0.95, side1: -1.85, go: 3.35, wake: 2.6, top: 14.6, k: 2.6, max: 19, brake: 62, meet: [5.2, -0.45], end: GATE - 0.92, hero: true, fin: { t: 6.72, climb: 1 } },
-  { side: 8.6, alpha: -1.1, side1: 2.3, go: 1.15, wake: 0.22, rise: 0.32, top: 13.6, meet: [3.4, -4.6], end: GATE - 2.4, fin: { t: 6.95, yaw: -0.25, x: 0.05 } },
-  { side: -7.6, alpha: 1.1, side1: -3.0, go: 1.10, wake: 0.16, rise: 0.26, top: 13.7, meet: [3.4, -5.2], end: GATE - 1.0, fin: { t: 7.25, hold: 1, yaw: -0.12, d: 0.5 } },
-  { side: 5.2, alpha: -1.0, side1: 0.25, go: 0.75, top: 13.9, meet: [3.4, -7.5], end: GATE - 3.3, fin: { t: 7.05, low: 0.26, yaw: -0.18 } },
-  { side: -5.4, alpha: 1.0, side1: -1.9, go: 0.72, top: 13.8, meet: [3.4, -9.2], end: GATE - 3.9, fin: { t: 7.2, yaw: 0.20, x: -0.06 } },
-  { side: 7.4, alpha: -1.0, side1: 3.5, go: 0.80, top: 13.8, meet: [3.4, -8.6], end: GATE - 1.6, fin: { t: 7.1, low: 0.30, yaw: -0.22 } },
-  { side: -7.2, alpha: 1.0, side1: -4.0, go: 0.78, top: 13.7, meet: [3.4, -11.5], end: GATE - 2.6, fin: { t: 7.0, yaw: 0.25, x: 0.05 } },
-  { side: 4.0, alpha: -0.9, side1: 1.95, go: 1.12, wake: 0.18, rise: 0.30, top: 14.0, meet: [3.4, -15.0], end: GATE - 4.9, fin: { t: 7.1, yaw: 0.15, x: 0.05 } },
-  // and those who are still coming
-  { side: -5.0, alpha: 0.9, side1: -0.7, go: 1.00, wake: 0.06, rise: 0.17, top: 13.6, meet: [3.4, -18.5], end: GATE - 4.4, fin: { t: 7.3, yaw: -0.15, x: -0.05 } },
-  { side: 6.0, alpha: -0.9, side1: 2.9, go: 1.22, wake: 0.30, rise: 0.42, top: 13.3, meet: [3.4, -21.5], end: GATE - 6.2, fin: { t: 7.3, yaw: 0.2 } },
+  { side: -6.2, alpha: 0.95, side1: -1.85, go: 3.35, wake: 2.6, top: 14.6, k: 2.6, max: 19, brake: 62, meet: [5.2, -0.45], end: GATE - 0.92, hero: true, fin: { t: 7.05, climb: 1 } },
+  { side: 8.6, alpha: -1.1, side1: 2.3, go: 1.15, wake: -0.10, rise: -0.34, top: 13.6, meet: [3.4, -4.6], end: GATE - 2.4, fin: { t: 6.0, yaw: -0.25, x: 0.05 } },
+  { side: -7.6, alpha: 1.1, side1: -3.8, go: 1.10, wake: -0.20, rise: -0.42, top: 14.4, meet: [3.4, -5.2], end: GATE - 1.0, fin: { t: 6.25, hold: 1, yaw: -0.12, d: 0.5 } },
+  { side: 5.2, alpha: -1.0, side1: 0.25, go: 0.75, top: 13.9, meet: [3.4, -7.5], end: GATE - 3.3, fin: { t: 6.0, low: 0.26, yaw: -0.18 } },
+  { side: -5.4, alpha: 1.0, side1: -1.9, go: 0.72, top: 13.8, meet: [3.4, -9.2], end: GATE - 3.9, fin: { t: 6.2, yaw: 0.20, x: -0.06 } },
+  { side: 7.4, alpha: -1.0, side1: 3.5, go: 0.80, top: 13.8, meet: [3.4, -8.6], end: GATE - 1.6, fin: { t: 6.1, low: 0.30, yaw: -0.22 } },
+  { side: -7.2, alpha: 1.0, side1: -4.0, go: 0.78, top: 13.7, meet: [3.4, -11.5], end: GATE - 2.6, fin: { t: 6.1, yaw: 0.25, x: 0.05 } },
+  { side: 4.0, alpha: -0.9, side1: 1.95, go: 1.12, wake: -0.15, rise: -0.38, top: 14.0, meet: [3.4, -15.0], end: GATE - 4.9, fin: { t: 6.1, yaw: 0.15, x: 0.05 } },
+  // and two who come out from between the heaps when he is almost past them
+  { side: 6.0, alpha: -0.85, side1: 1.75, go: 3.45, wake: 2.9, top: 14.2, k: 2.4, max: 18, brake: 50, meet: [5.3, -2.1], end: GATE - 1.2, near: 1, fin: { t: 5.7, low: 0.55, yaw: 0.12, d: 0.4 } },
+  { side: -6.6, alpha: 0.85, side1: -2.75, go: 3.35, wake: 2.75, top: 14.0, k: 2.4, max: 18, brake: 50, meet: [5.3, -3.3], end: GATE - 1.3, near: 1, fin: { t: 5.7, low: 0.48, yaw: -0.10, d: 0.4 } },
 ];
+/** the last ones of the pack */
+const REAR = [6, 8, 9];
+/** the metre of the quiet scene. Riding starts at about 2043 and the escape at 2583: there is room for one with twenty seconds on both sides, and this is it */
+const NAP = 2287;
 /** and those who only wake up and look: [metre, side] */
 const WATCH = [[2577.5, 4.6], [2571, -5.0], [2564, 5.4], [2558, -5.6], [2553, 4.4], [2547, -5.2], [2543, 4.6], [2591, -7.2]];
 const HOUNDS = [
@@ -226,12 +238,12 @@ const HEARD = [];
 /** what is heard of the robots follows from what they do: eyes, joints, and every foot that comes down near the camera */
 function listen(S) {
   const L = HEARD; L.length = 0; const run = S.bots.filter((b) => b.a.go !== undefined), by = [...S.bots].sort((a, b) => a.a.wake - b.a.wake);
-  let last = -1; for (const b of by) { const t = b.a.wake + 0.02; if (t > 1.6 || t - last < 0.13) continue; last = t; L.push([t, 'eyeson', () => ear(S, b, { gain: 0.8 })]); }
+  let last = -1; for (const b of by) { const t = b.a.wake + 0.02; if (t < 0 || t > 1.6 || t - last < 0.13) continue; last = t; L.push([t, 'eyeson', () => ear(S, b, { gain: 0.8 })]); }
   L.push([0.62, 'servo2', () => ear(S, run[3] ?? run[0], { gain: 0.8 })], [1.15, 'servo2', () => ear(S, run[4] ?? run[0], { gain: 0.55, len: 1.1 })], [3.36, 'servo2', () => ear(S, run[2], { gain: 0.7, len: 1.0 })]);
   // whoever runs next to the camera
   for (const [n, a, b, gain] of [[9, 1.5, 3.05, 0.9], [5, 1.4, 3.05, 0.5], [0, 2.9, 4.35, 0.8], [1, 2.9, 4.35, 0.6], [2, 4.2, 6.0, 1.0]]) { const q = run[n]; if (!q) continue; let was = -1; for (let t = a; t < b; t += 0.01) { const D = q.pace(t)[0], k = q.plants.reduce((m, s, i) => (s.land <= D ? i : m), 0); if (was >= 0 && k > was) L.push([t, 'step', () => ear(S, q, { gain, size: 0.26 })]); was = k; } }
-  const me = (S) => ear(S, (o) => S.back(o, -0.3, 0.2, 0)), CUT = 7.0;
-  L.push([3.62, 'launch', (S) => ({ of: () => me(S), gain: 0.9, len: 1.9 })], [ago(HIT, 1.35), 'cranearm', (S) => ({ of: () => { at(GATE, 0, _q); return ear(S, () => _q); }, len: 2.7 })], [4.92, 'breathin', { gain: 0.6 }], [5.10, 'skid', (S) => ({ of: () => me(S), len: real(5.10, 6.0) })], [5.12, 'drop', { gain: 0.8 }], [5.22, 'sparks', (S) => ({ of: () => me(S), len: real(5.22, 5.92) })], [HIT + 0.12, 'clank', (S) => ear(S, () => S.gate.g.position)], [7.02, 'clank', () => ear(S, run[2], { gain: 0.35 })], [7.06, 'servo2', () => ear(S, run[2], { gain: 0.8, len: 0.9 })], [ago(CUT, 1.1), 'riser', { len: 1.1, gain: 0.7 }]);
+  const me = (S) => ear(S, (o) => S.back(o, -0.3, 0.2, 0)), IN = TURN + 1.3;
+  L.push([3.62, 'launch', (S) => ({ of: () => me(S), gain: 0.9, len: 1.9 })], [ago(HIT, 1.35), 'cranearm', (S) => ({ of: () => { at(GATE, 0, _q); return ear(S, () => _q); }, len: 2.7 })], [4.92, 'breathin', { gain: 0.6 }], [5.10, 'skid', (S) => ({ of: () => me(S), len: real(5.10, 6.0) })], [5.12, 'drop', { gain: 0.8 }], [5.22, 'sparks', (S) => ({ of: () => me(S), len: real(5.22, 5.92) })], [HIT + 0.12, 'clank', (S) => ear(S, () => S.gate.g.position)], [5.62, 'servo2', () => ear(S, run[2], { gain: 0.8, len: 0.9 })], [ago(IN, 1.4), 'riser', { len: 1.4, gain: 0.7 }]);
   L.sort((a, b) => a[0] - b[0]);
 }
 /** how high the scrap reaches at a place of the yard */
@@ -252,11 +264,15 @@ const sleepOn = (S, t, c) => { S.t = t; const P = S.r.root.position, y = S.w.roo
 
 export const scenes = [
   {
-    id: 'sleepers', kind: 'escape', to: 'city', len: LEN, v: speed, side: (t, side0) => lerp(side0, lane(t), smooth(0, 1.4, t)), slow: SLOW,
+    id: 'sleepers', kind: 'escape', to: 'city', len: LEN, turn: TURN, hole: () => [HOLE, lane(TURN + 1.3), 0.85], out: 1.2, v: speed, side: (t, side0) => lerp(side0, lane(t), smooth(0, 1.4, t)), slow: SLOW,
     async build(g, w) {
       const S = { root: new THREE.Group(), w }, C = cast(g, w); S.gate = new Gate(w, S.root); const watch = WATCH.slice(0, C.few ? 4 : 8); C.make(CAST.length + watch.length);
       S.bots = CAST.map((a, i) => { const b = C.bots[i], o = { ...a }; o.grab = undefined; if (a.grab) o.grab = { 0: { k: (t) => span(2.95, 3.35, 3.85, 4.2, t), at: (t, out) => S.back(out, 0.05, 1.30, -0.25), shut: (t) => smooth(3.62, 3.76, t) } };
-        if (a.hero) { o.lunge = (t) => smooth(5.26, 5.52, t) * (1 - smooth(6.05, 6.70, t)); o.feet = [0.42, -0.50]; o.grab = { 1: { k: (t) => span(4.98, 5.26, 6.05, 6.65, t), at: (t, out) => { at(Math.min(RUN.s(t) - 0.35, GATE + 0.42), lerp(-0.75, -1.15, smooth(5.3, 5.6, t)), out); out.y = w.h(out.x, out.z) + lerp(1.25, 0.80, tilted(t)); return out; }, shut: (t) => smooth(5.56, 5.66, t) } }; }
+        if (a.hero) { o.lunge = (t) => smooth(5.26, 5.52, t) * (1 - smooth(6.70, 7.3, t)); o.feet = [0.42, -0.50]; o.grab = { 1: { k: (t) => span(4.98, 5.26, 6.75, 7.2, t), at: (t, out) => { at(Math.min(RUN.s(t) - 0.35, GATE + 0.42), lerp(-0.75, -1.15, smooth(5.3, 5.6, t)), out); out.y = w.h(out.x, out.z) + lerp(1.25, 0.80, tilted(t)); return out; }, shut: (t) => smooth(5.56, 5.66, t) } }; }
+        // whoever is still on his feet stretches out his arms after him, one of them or both
+        else if (i !== 1) { const from = 4.95 + 0.07 * (i * 5 % 7), far = (k) => ({ k: (t) => 0.92 * smooth(from, from + 0.42, t) * (a.fin.hold ? 1 - smooth(6.1, 6.4, t) : 1), at: (t, out) => {
+          // first at him, and when the arm of the crane is in the way, through under it
+          S.back(out, k * 0.35, 1.22 + 0.08 * (i % 3), 0.2); const e = smooth(5.6, 6.05, t), R = b.root.position, x = out.x - R.x, z = out.z - R.z, l = Math.hypot(x, z) || 1; if (e > 0) out.set(lerp(out.x, R.x + (x - z * k * 0.2) / l * 0.75, e), lerp(out.y, R.y + 0.62, e), lerp(out.z, R.z + (z + x * k * 0.2) / l * 0.75, e)); return out; } }); o.grab = { ...(o.grab ?? {}) }; const both = i % 3 !== 2; if (both || i % 2) o.grab[0] ??= far(-1); if (both || !(i % 2)) o.grab[1] = far(1); }
         b.plot({ wake: 0, ...o }); o.wake ??= Math.min(wave(b.a.s), o.go - 0.34); b.a.wake = o.wake; return b; }).concat(watch.map(([s, side], i) => { const b = C.bots[CAST.length + i]; b.s = s; b.side = side; b.turn = (side > 0 ? -1 : 1) * Math.PI / 2 + (i % 3 - 1) * 0.3; b.place(s, side, b.turn); return b.plot({ s, wake: wave(s), quick: 2.4 }); }));
       S.dogs = HOUNDS.slice(0, C.few ? 2 : 3).map((a, i) => C.dog(i + 70).plot(a)); S.eye = V(); S.r = g.rider;
       // a point on him, in the yard's own metres
@@ -264,52 +280,48 @@ export const scenes = [
       S.sparks = new Sparks(S.root, C.few ? 140 : 260, (t, out) => { const s = RUN.s(t), side = lane(t); at(s + 0.16, side - 0.47, out); out.y = w.h(out.x, out.z) + 0.015; return out; });
       S.glare = new Glare(S.root, S.bots.length * 2); for (const b of [...S.bots, ...S.dogs]) { S.root.add(b.root); b.live(0, V(), V(0, 0, 0), 0); } S.gate.live(0); S.sparks.live(5.4, V(0, 0, -1)); S.roles = S.bots.map((b) => b.keep()); listen(S); S.dust = new Trail(S.root, w, 5.0, 6.3, C.few ? 0.05 : 0.028, (q) => at(RUN.s(q) - 0.6 + 0.9 * (Math.sin(q * 91) > 0 ? 1 : 0), lane(q) - 0.05, _p), 0.9); return S;
     },
-    start(S) { const w = S.w; S.bots.forEach((b, i) => b.take(S.roles[i])); S.dry = dry(w.pools, 2646, 2663); for (const b of [...S.bots, ...S.dogs]) S.root.add(b.root); w.go = true; /* these cameras look back over the whole yard: the coarser cars come a little nearer meanwhile, which pays for the robots */ const sift = Object.getPrototypeOf(w).sift; w.sift = (cam, lod = 1) => sift.call(w, cam, lod * 0.62); const L = w.light.shadow; S.bias = [L.normalBias, L.bias, L.radius]; L.normalBias = 0.055; L.radius = 0.4; /* wider, and its five samples show as a net of dots on them */ S.up0 = w.up; S.asleep = w.bots.filter((b) => b.s > 2550 && b.s < 2620); for (const b of S.asleep) { b.update = () => { b.root.visible = false; }; } },
-    stop(S) { S.r.lookUp = 0; delete S.w.sift; for (const b of S.asleep ?? []) { delete b.update; b.root.visible = true; } S.asleep = null; S.dry?.(); S.dry = null; [S.w.light.shadow.normalBias, S.w.light.shadow.bias, S.w.light.shadow.radius] = S.bias; },
+    start(S, c) { const w = S.w; S.x = c.g.cross; LEAN = c.g.level > 1; S.bots.forEach((b, i) => { b.take(S.roles[i]); b.root.visible = true; }); S.dogs.forEach((b) => { b.root.visible = true; }); S.dry = dry(w.pools, 2646, 2663); for (const b of [...S.bots, ...S.dogs]) S.root.add(b.root); w.go = true; /* these cameras look back over the whole yard: the coarser cars come a little nearer meanwhile, which pays for the robots */ const sift = Object.getPrototypeOf(w).sift; w.sift = (cam, lod = 1) => { sift.call(w, cam, lod * 0.62); const x = S.x, R = x.now ? x.r * 0.78 : 0; if (R > 12) { const gone = (px, pz, r) => R > Math.hypot(px - x.c.x, pz - x.c.z) + r; for (const m of w.swayers) if (m.visible) { const u = m.userData; if (gone(u.c.x, u.c.z, u.r)) m.visible = false; } for (const m of w.far) if (m.visible && gone(m.position.x, m.position.z, m.userData.keep ? 56 : 14)) m.visible = false; } };
+      // he is drawn once in each world, with everything he sits on; as soon as the hole has him, only in the new one
+      S.took = false; w.scene.onBeforeRender = () => { if (S.took) S.r.root.visible = false; }; w.scene.onAfterRender = () => { S.r.root.visible = true; }; if (LEAN) S.cut = w.bus.getObjectsByProperty('isMesh', true).filter((m) => m.castShadow).sort((a, b) => (b.geometry.index?.count ?? 0) - (a.geometry.index?.count ?? 0)).slice(3).map((m) => { m.castShadow = false; return m; });
+      const L = w.light.shadow; S.bias = [L.normalBias, L.bias, L.radius]; L.normalBias = 0.055; L.radius = 0.4; /* wider, and its five samples show as a net of dots on them */ S.up0 = w.up; S.asleep = w.bots.filter((b) => b.s > (LEAN ? 2380 : 2550) && b.s < 2620); for (const b of S.asleep) { b.update = () => { b.root.visible = false; }; } },
+    stop(S) { S.r.lookUp = 0; LEAN = false; delete S.w.sift; S.w.light.shadow.autoUpdate = true; delete S.w.scene.onBeforeRender; delete S.w.scene.onAfterRender; S.r.root.visible = S.gate.g.visible = S.w.bus.visible = true; for (const m of [...S.w.sling, ...S.w.far]) m.visible = true; for (const m of S.cut ?? []) m.castShadow = true; S.cut = null; for (const b of [...S.bots, ...S.dogs]) b.root.visible = true; for (const b of S.asleep ?? []) { delete b.update; b.root.visible = true; } S.asleep = null; S.dry?.(); S.dry = null; [S.w.light.shadow.normalBias, S.w.light.shadow.bias, S.w.light.shadow.radius] = S.bias; },
     update(t, dt, S, c) {
-      const w = S.w, cam = c.g.camera.position, high = w.root.position.y; w.up = Math.max(w.up, lerp(S.up0, 6.0, smooth(0, 2.6, t))); S.back(S.eye, 0, 1.35, 0.1); for (const b of S.bots) b.live(t, S.eye, cam, high); for (const b of S.dogs) b.live(t, S.eye, cam, high); S.gate.live(t); S.sparks.live(t, heading(S.r).clone()); S.glare.live(S.bots, cam, high); S.dust.live(t);
+      const w = S.w, cam = c.g.camera.position, high = w.root.position.y; w.up = Math.max(w.up, lerp(S.up0, 6.0, smooth(0, 2.6, t))); S.back(S.eye, 0, 1.35, 0.1);
+      // where the hole burns, both worlds are drawn: a weak device leaves out those who are too far back to count
+      if (LEAN) { S.bots.forEach((b, i) => { b.root.visible = i < CAST.length ? t < 4.2 || !REAR.includes(i) : t < 4.2 && i < CAST.length + 4; }); S.dogs.forEach((b, i) => { b.root.visible = i === 0; }); } swallow(S, S.x, t);
+      for (const b of S.bots) if (b.root.visible) b.live(t, S.eye, cam, high); for (const b of S.dogs) if (b.root.visible) b.live(t, S.eye, cam, high); S.gate.live(t); S.sparks.live(t, heading(S.r).clone()); S.glare.live(S.bots, cam, high); S.dust.live(t);
     },
     act(t, a, S) {
       const k = tilted(t); a.roll = DEEP * k; a.up = 0.030 * (1 - Math.cos(DEEP * k)) / (1 - Math.cos(DEEP)); a.yaw = 0.36 * span(4.86, 5.36, 5.80, 6.45, t); a.back = span(0.75, 1.10, 1.70, 2.05, t) - 0.9 * span(2.95, 3.25, 3.45, 3.70, t); a.duck = Math.max(0.30 * Math.abs(a.back), 0.85 * span(3.48, 3.74, 4.10, 4.50, t), 0.30 * span(4.80, 5.15, 5.95, 6.50, t)); S.r.lookUp = 0.42 * Math.abs(a.back) - 0.30 * k; a.lean = 0.5 * span(3.6, 4.1, 4.5, 4.9, t); a.brace = span(4.75, 5.1, 6.0, 6.5, t); a.crouch = 0.3 * span(4.6, 4.85, 5.0, 5.2, t);
     },
     cues: HEARD,
-    music: [[0, 'dread'], [2.1, 'chase'], [5.2, 'hush'], [5.95, 'chase']],
+    music: [[0, 'dread'], [2.1, 'chase']],
     shots: [
       // one after the other, faster than he rides
       { to: 2.1, cam(c) { if (c.tall) { c.me(lerp(-1.5, -1.2, c.k), 1.95, lerp(6.6, 5.8, c.k), c.p); c.me(0.15, 0.95, -4, c.l); c.f = 42; } else { c.me(lerp(-1.05, -0.8, c.k), 1.10, lerp(4.9, 4.3, c.k), c.p); c.me(0.35, 1.30, -3, c.l); c.f = 34; } } },
-      // between their knees: he is not far ahead
-      { to: 3.05, cam(c, S, t) { c.me(-0.62, 0.42, lerp(-11.2, -9.6, c.k), c.p); c.me(0.1, 1.05, 0, c.l); c.f = 36; c.shake = 0.006; } },
       // the hand
-      { to: 4.35, cam(c) { c.me(lerp(1.0, 0.8, c.k), 1.28, 2.5, c.p); c.me(c.tall ? 0.10 : 0.25, 1.22, -0.7, c.l); c.f = c.tall ? 56 : 48; } },
-      // what comes across the lane
-      { to: 5.04, cam(c) { c.me(-0.35, 1.80, -3.7, c.p); c.me(0.25, 1.25, 6, c.l); c.f = 48; } },
-      // under it
-      { to: 6.12, cam(c) { c.me(-1.75, 0.60, lerp(3.2, 2.6, c.k), c.p); c.me(c.tall ? -0.52 : -0.68, 0.70, -0.4, c.l); c.f = c.tall ? 54 : 48; } },
-      { to: 7.0, cam(c) { c.me(1.3, 0.75, lerp(3.6, 4.4, c.k), c.p); c.me(-0.3, 1.15, -1.5, c.l); c.f = 38; } },
-      // they stay behind
-      { cam(c, S, t) { c.at(GATE + 8.4 - 0.7 * c.k, 0.6, 1.20, c.p); c.at(GATE, -0.4, 1.42, c.l); c.f = 36; } },
+      { to: 4.2, cam(c, S, t) { const k = smooth(2.1, 3.3, t); c.me(lerp(1.7, 0.85, k), lerp(1.45, 1.28, k), lerp(3.7, 2.5, k), c.p); c.me(c.tall ? 0.10 : 0.25, 1.22, -0.7, c.l); c.f = c.tall ? 56 : 48; } },
+      // what comes across the lane, and what burns behind it. The camera waits beside the arm, goes along with him through the hole, looking back at them, and then falls in behind him
+      { cam(c, S, t) {
+        // round him in a wide bow, a little higher in the middle of it, never faster than the eye can follow
+        const k = smooth(5.35, 6.3, t), w = smooth(6.2, 10.0, t), b = Math.sin(Math.PI * w), s = RUN.s(t), wait = GATE + 2.4, with_ = s + 4.3, m = 0.7 * Math.log(Math.exp((wait - with_) / 0.7) + 1) + with_ - s, left = lerp(4.3, 2.7, k) + lane(t) * (1 - k), a = lerp(Math.atan2(left, m), Math.PI * 0.97, w), d = lerp(Math.hypot(left, m), 5.2, w) + (c.tall ? 3.3 : 2.0) * b;
+        c.me(-d * Math.sin(a), lerp(0.95, 1.9, w) + 0.9 * b, d * Math.cos(a), c.p); c.me(lerp(0.2, 0.1, w), lerp(0.85, 1.2, w), lerp(-1.4, 0, smooth(0, 0.45, w)) + 4 * smooth(0.6, 1, w), c.l); c.f = lerp(lerp(c.tall ? 34 : 29, c.tall ? 58 : 46, smooth(4.35, 5.15, t)), 50, w); c.shake = 0.004 * span(5.1, 5.3, 5.8, 6.2, t);
+      } },
     ],
   },
   {
-    // high over the walls, slowly: he is small down there. Nothing moves but him, and then somebody opens his eyes
-    id: 'asleep', kind: 'moment', at: 2412, len: 4.8, v: (t) => 12.5, side: (t, side0) => lerp(side0, 0.4, smooth(0, 2, t)), out: 1.0, when: (g) => g.rider.s < 2424,
+    // the size of it, in the last light, from high over the walls; he is small down there. Nothing moves but him, and then somebody opens his eyes
+    id: 'asleep', kind: 'moment', at: NAP, rest: 9, len: 5.2, v: (t) => 12.5, side: (t, side0) => lerp(side0, 0.4, smooth(0, 2, t)), out: 1.0, when: (g) => g.rider.s < NAP + 12,
     async build(g, w) {
-      const S = still({ root: new THREE.Group() }, g, w, [[2440.65, -7.7, 90, 4.19, 1.95], [2421.95, -6.95, 0, 3.65], [2427.2, -7.25, 0, 4.25], [2415.35, -7.25, 0, 4.33], [2445.9, -7.4, 90, 4.01], [2412.2, 7.05, 30, 4.41], [2428.1, 7.2, 30, 4.09], [2422.85, 8.25, 90, 4.07]]); S.dust = new Trail(S.root, w, 0, 4.8, C_few(g) ? 0.12 : 0.085, (t) => at(2412 + 12.5 * t - 0.7, 0.4, _p), 2.8, 0.15);
+      const S = still({ root: new THREE.Group() }, g, w, [[2315.9, -7.8, 90, 4.2, 2.15], [2300.0, -6.9, 0, 3.6], [2305.4, -7.0, 0, 2.84], [2289.6, -7.0, 0, 3.62], [2321.6, -7.2, 0, 2.63], [2316.5, 7.05, 30, 4.43], [2324.6, 6.6, 30, 3.41], [2333.6, 6.9, 30, 3.19]]); S.dust = new Trail(S.root, w, 0, 5.2, C_few(g) ? 0.095 : 0.085, (t) => at(NAP + 12.5 * t - 0.7, 0.4, _p), 2.8, 0.085);
       // the button for the horn would hold this scene up: there is always a sleeper near. For the one picture in which it wants to begin, nothing else is offered
-      const old = w.update; w.update = function (dt, t, r) { old.call(this, dt, t, r); const D = g.director; if (this.act && r.s >= 2411 && r.s < 2424 && D?.on && !D.now && !D.done.has('asleep') && !r.free && r.dir > 0 && r.idle > 0.6 && !g.quest?.roll && g.story.mode === 'ride') this.act = null; }; return S;
+      const old = w.update; w.update = function (dt, t, r) { old.call(this, dt, t, r); const D = g.director; if (this.act && r.s >= NAP - 1 && r.s < NAP + 12 && D?.on && !D.now && !D.done.has('asleep') && !r.free && r.dir > 0 && r.idle > 0.6 && !g.quest?.roll && g.story.mode === 'ride') this.act = null; }; return S;
     },
     start(S, c, n) { wakeUp(S); S.dust.plan((t) => at(n.s0 + 12.5 * t - 0.7, 0.4, _p)); }, update(t, dt, S, c) { sleepOn(S, t, c); }, stop(S) { delete S.w.sift; },
     act(t, a) { a.lean = 0; },
-    cues: [[1.97, 'eyeson', (S) => ear(S, S.bots[0], { gain: 0.9 })], [2.25, 'servo2', (S) => ear(S, S.bots[0], { gain: 0.45, len: 1.1 })]],
-    music: [[0, 'hush'], [1.9, 'dread']],
-    shots: [{ cam(c, S) { const k = c.ease(0, 1, clamp(c.t / 3.5)); const top = S.tops[0].y, n = c.tall; c.at(lerp(2404, S.tops[0].s - (n ? 7.3 : 4.7), k), lerp(4.6, n ? -6.2 : -5.5, k), 0, c.p); c.p.y += lerp(11.5, top + (n ? 1.5 : 1.05), k); c.at(lerp(2430, S.tops[0].s + 8, k), lerp(n ? -0.5 : -3.5, n ? -5.3 : -6.6, k), 0, c.l); c.l.y += lerp(1.0, top + 0.1, k); c.f = 44; c.hand = 0.2; } }],
-  },
-  {
-    // the size of it, in the last light
-    id: 'yard', kind: 'arrive', place: 2267, len: 4.0, v: (t) => 12, side: (t, side0) => lerp(side0, 0.4, smooth(0, 2, t)), out: 1.2,
-    async build() { return { root: new THREE.Group() }; },
-    music: [[0, 'awe']],
-    shots: [{ cam(c, S, t) { const k = c.ease(0, 1, clamp(t / 4.0)), a = lerp(1.15, 0.12, k), R = lerp(24, 9, k); c.me(Math.sin(a) * R, lerp(10.5, 4.2, k), -Math.cos(a) * R + 4 * (1 - k), c.p); c.me(lerp(-6, 0, k), lerp(3.4, 1.8, k), lerp(4, 12, k), c.l); c.f = 50; c.hand = 0.2; } }],
+    cues: [[2.17, 'eyeson', (S) => ear(S, S.bots[0], { gain: 0.9 })], [2.45, 'servo2', (S) => ear(S, S.bots[0], { gain: 0.45, len: 1.1 })]],
+    music: [[0, 'awe'], [2.1, 'dread']],
+    shots: [{ cam(c, S) { const k = c.ease(0, 1, clamp(c.t / 3.9)), T = S.tops[0], n = c.tall; c.at(lerp(NAP - 9, T.s - (n ? 7.3 : 4.7), k), lerp(4.8, n ? -6.2 : -5.5, k), 0, c.p); c.p.y += lerp(13.5, T.y + (n ? 1.5 : 1.05), k); c.at(lerp(NAP + 26, T.s + 8, k), lerp(n ? -0.5 : -3.5, n ? -6.1 : -6.6, k), 0, c.l); c.l.y += lerp(4.0, T.y + 0.1, k); c.f = lerp(50, 44, k); c.hand = 0.2; } }],
   },
 ];
 const C_few = (g) => g.level > 1 || g.lean > 0;

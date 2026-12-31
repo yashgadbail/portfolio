@@ -23,7 +23,7 @@ export const skin = (m, o, key, lights) => photo(Object.assign(m, { metalness: 0
 class Sleeper {
   constructor(w, o) { this.w = w; Object.assign(this, o); this.root = new THREE.Group(); w.root.add(this.root); this.on = { value: 0 }; this.pulse = { value: 0 }; this.tone = { value: new THREE.Vector3(...(o.paint ?? [0.72, 0.70, 0.66])) }; this.age = { value: o.i * 1.37 }; this.yaw = this.pitch = 0; this.place(o.s, o.side, o.turn); this.reset(); }
   reset() { this.T = 0; this.awake = false; this.passed = false; this.D = 0; this.yaw = this.pitch = 0; this.glance = 0; this.on.value = this.pulse.value = 0; this.idle = this.i * 2.1; this.place(this.s, this.side, this.turn); }
-  place(s, side, turn = 0) { at(s, side, p); this.root.position.set(p.x, this.w.h(p.x, p.z), p.z); this.root.rotation.y = p.heading + turn; }
+  place(s, side, turn = 0) { at(s, side, p); this.root.position.set(p.x, this.w.h(p.x, p.z) + (this.high ?? 0), p.z); this.root.rotation.y = p.heading + turn; }
   /** where to look, in his own axes; the neck is quick but not endlessly so */
   gaze(dt, target, k) {
     u.copy(target).sub(this.root.position); u.y -= this.eye; const a = -this.root.rotation.y, x = u.x * Math.cos(a) + u.z * Math.sin(a), z = -u.x * Math.sin(a) + u.z * Math.cos(a), y = Math.atan2(x, z), f = smooth(2.75, 2.2, Math.abs(y)), yaw = clamp(y, -1.35, 1.35) * k * f, pit = clamp(-Math.atan2(u.y, Math.hypot(x, z)), -0.5, 0.45) * k * f;

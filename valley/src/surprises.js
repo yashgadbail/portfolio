@@ -9,10 +9,8 @@ import { silent } from './surprises-film.js';
 
 const KEY = 'ride-secrets', PARTS = { valley: () => import('./surprises-valley.js'), ocean: () => import('./surprises-ocean.js'), desert: () => import('./surprises-desert.js'), jungle: () => import('./surprises-jungle.js'), scrap: () => import('./surprises-scrap.js'), city: () => import('./surprises-city.js'), cinema: () => import('./surprises-cinema.js') };
 /** every secret there is, from the first find on; a part that could not be built takes its own away again */
-const OF = { valley: ['crow', 'gate'], ocean: ['chair'], desert: ['morse'], jungle: ['trap'], scrap: ['robot'], city: ['bits'], cinema: ['play'] }, SECRETS = new Set(['film', 'bell', 'back', ...Object.values(OF).flat()]);
+const OF = { valley: ['crow', 'gate', 'swans'], ocean: ['chair', 'lamp'], desert: ['morse'], jungle: ['trap', 'kid'], scrap: ['robot', 'flowers'], city: ['bits', 'hi'], cinema: ['play'] }, SECRETS = new Set(['film', 'bell', 'back', ...Object.values(OF).flat()]);
 const CODE = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
-// not yet judged in a picture: only with ?eggs=all. Take a name out of this list to switch it on for everybody
-if (!/eggs=all/.test(location.search)) for (const n of ['desert', 'jungle', 'cinema']) { for (const k of OF[n]) SECRETS.delete(k); delete PARTS[n]; }
 const frame = () => new Promise((r) => setTimeout(r, 16)), v = new THREE.Vector3();
 
 class Surprises {

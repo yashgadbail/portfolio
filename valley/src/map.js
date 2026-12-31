@@ -1,7 +1,7 @@
 // The map: the whole way on one strip of film. Every stretch is a frame, the road runs through all of them, and every stop is a button.
 import './map.css';
 import { STOPS } from './stops.js';
-import { WAY, TRIP } from './crossing.js';
+import { WAY } from './crossing.js';
 import { cards } from './content.js';
 import { REEL } from './icons.js';
 const REELS = ['valley', 'ocean', 'desert', 'jungle', 'scrap', 'city'];
@@ -23,7 +23,7 @@ const ART = {
   cinema: () => `${many(16, 9, (r) => `<circle cx="${f(130 + r() * 230)}" cy="${f(r() * 40)}" r=".8" fill="#fff"/>`)}<style>@media (max-width:640px){.pale{fill:#5d5766}}</style><circle class="pale" cx="193" cy="36" r="18" fill="#efe6d2"/><path d="M181 30c4-6 10-5 13-2 3 4-2 7-7 7s-8-1-6-5ZM198 34c5-3 9 0 8 5-1 4-7 4-9 0-1-2 0-4 1-5ZM182 41c3-1 6 0 6 2s-3 4-5 2-2-3-1-4Z" fill="#c3bcb0"/>${hills(80, 7, 0.03, 2, '#2b2746', 3)}<path d="M218 24h96v52h-96z" fill="#15131f"/><path class="pale" d="M222 28h88v44h-88z" fill="#f6ead0"/><path d="M232 76v26M300 76v26" stroke="#15131f" stroke-width="4"/><path d="M160 104l62-76v44z" fill="#f6ead0" fill-opacity=".20"/><path d="M156 108l9-23 8-4 4-14 10-3 18 0 8 6 3 12 9 6 8 20z" fill="#100e19"/><path transform="translate(193 65) scale(.82)" d="M-3.1 -29.4L-3.5 -27.2L-4.8 -27.7L-4.9 -26.9L-3.7 -25.7L-3 -23.3L-3.4 -21.9L-5.5 -19.7L-6 -17.6L-6.2 -15.5L-5.9 -13L-5 -10.7L-3.3 -8.2L-6.1 -4.1L-7.6 -.9L-8.4 1H14.4L14.2 -.6L11.4 -3.6L10.7 -6.5L8.4 -9.9L7.1 -12L5.3 -13.6L4.5 -16.9L2.4 -20.2L3.5 -22L4 -24.5L2.3 -26.7L.3 -27.7L-1.1 -30Z" fill="#100e19"/>${hills(98, 2, 0.04, 1, '#1c1a30')}${[186, 204, 238, 256, 274, 292, 326].map((x) => `<path d="M${x} 116v-13h9v13M${x} 110h9" stroke="#0c0b14" stroke-width="2.2" fill="none"/>`).join('')}`,
 };
 /** the stretches of the way, with the stops that lie in them */
-const LEGS = WAY.map(([world, from], i) => { const to = WAY[i + 1]?.[1] ?? TRIP, n = WAY.slice(0, i).filter((w) => w[0] === world).length; return { world, from, to, art: ART[world === 'valley' ? `valley${n}` : world], stops: STOPS.filter((s) => s.world === world && s.s >= from && s.s < to).sort((a, b) => a.s - b.s) }; }).filter((l) => l.stops.length);
+const LEGS = WAY.map(([world, from, to], i) => { const n = WAY.slice(0, i).filter((w) => w[0] === world).length; return { world, from, to, art: ART[world === 'valley' ? `valley${n}` : world], stops: STOPS.filter((s) => s.world === world && s.s >= from && s.s < to).sort((a, b) => a.s - b.s) }; }).filter((l) => l.stops.length);
 for (const c of cards) { const l = LEGS.find((q) => q.world === c.at[0] && c.at[1] >= q.from && c.at[1] < q.to); if (l) { const s = [...l.stops].reverse().find((q) => q.s <= c.at[1] + 12) ?? l.stops[0]; (s.cards ??= []).push(c); } }
 
 export class Journey {
@@ -51,11 +51,11 @@ export class Journey {
   draw() {
     const el = this.el, B = el.getBoundingClientRect(), svg = el.querySelector('.road'), H = el.scrollHeight, spot = this.all[0].firstChild.getBoundingClientRect(), mid = spot.left - B.left + spot.width / 2, amp = spot.width * 0.30, at = []; svg.setAttribute('viewBox', `0 0 ${B.width} ${H}`); svg.style.height = H + 'px';
     const F = [...el.querySelectorAll('.frame')].map((e) => { const r = e.getBoundingClientRect(); return [r.top - B.top, r.bottom - B.top]; });
-    LEGS.forEach((l, i) => { at.push([l.from, F[i][0]]); for (const [b, s] of this.stop) if (l.stops.includes(s)) { const r = b.firstChild.getBoundingClientRect(); const y = r.top - B.top + r.height / 2; at.push([s.s, y], [s.s + 3, y + 23]); } at.push([l.to - 0.01, F[i][1]]); });
+    LEGS.forEach((l, i) => { at.push([l.from, F[i][0], l]); for (const [b, s] of this.stop) if (l.stops.includes(s)) { const r = b.firstChild.getBoundingClientRect(); const y = r.top - B.top + r.height / 2; at.push([s.s, y, l], [s.s + 3, y + 23, l]); } at.push([l.to - 0.01, F[i][1], l]); });
     // the road swings from one stop to the next; every stop lies at the end of a swing
     const nodes = [...this.stop.keys()].map((b) => { const r = b.firstChild.getBoundingClientRect(); return r.top - B.top + r.height / 2; }), x = (y) => { let i = 0; while (i < nodes.length && y > nodes[i]) i++; const a = nodes[i - 1] ?? nodes[0] - 60, b = nodes[i] ?? nodes.at(-1) + 60, k = (y - a) / (b - a); return mid + amp * (i % 2 ? 1 : -1) * Math.cos(k * Math.PI); };
     let d = ''; for (let y = 0; y <= H; y += 4) d += `${d ? 'L' : 'M'}${x(y).toFixed(1)} ${y}`; for (const p of svg.children) p.setAttribute('d', d);
     this.all.forEach((b, i) => { b.firstChild.style.setProperty('--x', (x(nodes[i]) - mid).toFixed(1) + 'px'); });
-    const { s, leg } = this.now, seg = at.filter((q) => q[0] >= leg.from && q[0] < leg.to); let y = seg[0][1]; for (let i = 1; i < seg.length; i++) if (s >= seg[i - 1][0]) y = seg[i - 1][1] + (seg[i][1] - seg[i - 1][1]) * Math.min(1, (s - seg[i - 1][0]) / Math.max(1, seg[i][0] - seg[i - 1][0])); const me = el.querySelector('.me'); me.style.translate = `${x(y).toFixed(1)}px ${y.toFixed(1)}px`; this.y = y;
+    const { s, leg } = this.now, seg = at.filter((q) => q[2] === leg); let y = seg[0][1]; for (let i = 1; i < seg.length; i++) if (s >= seg[i - 1][0]) y = seg[i - 1][1] + (seg[i][1] - seg[i - 1][1]) * Math.min(1, (s - seg[i - 1][0]) / Math.max(1, seg[i][0] - seg[i - 1][0])); const me = el.querySelector('.me'); me.style.translate = `${x(y).toFixed(1)}px ${y.toFixed(1)}px`; this.y = y;
   }
 }

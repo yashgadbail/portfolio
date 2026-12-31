@@ -31,7 +31,7 @@ const hall = (rate) => { const e = echo(rate), ir = new AudioBuffer({ numberOfCh
 export class Sound {
   constructor() {
     try { this.on = localStorage.getItem('ride-muted') !== '1'; } catch { this.on = true; }
-    this.t = 0; this.shots = this.tunes = this.nodes = this.open = 0; this.sink = 1; this.flat = 0; this.mine = new Set(); this.notes = new Set(); this.own = {}; this.moves = []; this.scene = null; this.opening = null; this.stage = 'ride'; this.fall = 99; this.moods = new Moods(this); this.soon = []; this.B = {}; this.raw = new Map(); this.quiet = this.hush = this.beat = this.duck = this.way = this.off = 0; this.here = null; this.heard = {};
+    this.t = 0; this.shots = this.tunes = this.nodes = this.open = 0; this.sink = 1; this.flat = 0; this.mine = new Set(); this.notes = new Set(); this.own = {}; this.moves = []; this.scene = null; this.opening = null; this.stage = 'ride'; this.fall = 99; this.moods = new Moods(this); this.soon = []; this.B = {}; this.raw = new Map(); this.talk = this.quiet = this.hush = this.beat = this.duck = this.way = this.off = 0; this.here = null; this.heard = {};
     this.m = { v: 0, q: 0, load: 0, cycle: 1, wheel: 0, off: 0, coast: false, dt: 0 }; this.score = new Score(this); this.sides = {}; for (const n in SIDES) this.sides[n] = { until: 0, o: null };      // notes from the game are kept here even before there is any sound
     try { const w = (this.hand = new Worker(new URL('./sound.worker.js', import.meta.url), { type: 'module' })), end = () => { w.terminate(); this.hand = null; }; w.onmessage = ({ data }) => { if (data) { if (!this.B[data[0]]) this.raw.set(data[0], data); } else end(); }; w.onerror = end; } catch { /* then each of them is made when it is needed */ }
   }
@@ -45,7 +45,7 @@ export class Sound {
     const lid = c.createWaveShaper(); lid.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.45 ? a : 0.45 + 0.24 * Math.tanh((a - 0.45) / 0.24)); });      // nothing ever gets past -3 dB
     this.out = this.gain(0); this.out.connect(lim).connect(lid).connect(c.destination); this.out.gain.setTargetAtTime(this.on ? LOUD : 0, c.currentTime, 0.5);
     this.room = c.createConvolver(); this.room.buffer = this.ir?.sampleRate === c.sampleRate ? this.ir : hall(c.sampleRate); this.room.connect(this.gain(1, this.out));
-    this.world = c.createBiquadFilter(); this.world.type = 'lowpass'; this.world.frequency.value = 20000; this.world.Q.value = 0.4; this.world.connect(this.out); this.airs = this.gain(1, this.world); this.motor = this.gain(1, this.world);      // the world itself, all but its music: slow motion closes it
+    this.world = c.createBiquadFilter(); this.world.type = 'lowpass'; this.world.frequency.value = 20000; this.world.Q.value = 0.4; this.step = this.gain(1, this.out); this.world.connect(this.step); this.voice = this.gain(1.15, this.out); this.voice.connect(this.gain(0.05, this.room)); this.airs = this.gain(1, this.world); this.motor = this.gain(1, this.world);      // the world itself, all but its music: slow motion closes it
     // props, below: what the cues of a film scene make, so that all of it can be gone at the cut
     this.under = this.gain(0.80, this.out); this.under.connect(this.gain(0.75, this.room)); this.veil = c.createBiquadFilter(); this.veil.type = 'lowpass'; this.veil.frequency.value = 16000; this.veil.Q.value = 0.4; this.veil.connect(this.under); this.epic = this.gain(1, this.veil); this.epic.tune = true;      // the orchestra
     this.near = this.gain(1, this.world); this.wet = this.gain(0.5, this.room); this.near.connect(this.wet); this.props = this.gain(1, this.near); this.far = this.gain(0.8, this.room); this.music = this.gain(0.62, this.out); this.music.tune = true; this.music.connect(this.room); this.ride = this.gain(0, this.motor); this.rip = this.gain(1, this.out);
@@ -106,6 +106,8 @@ export class Sound {
   }
   /** a sound that moves: run() once for every picture until it has ended */
   follow(m) { this.moves.push(m); }
+  /** somebody speaks: the world and the music step back until he has finished */
+  speak(buf) { const c = this.c, s = c.createBufferSource(), g = this.gain(1, this.voice), over = () => { if (this.talks === s) { this.talks = null; this.talk = 0; } g.disconnect(); }; s.buffer = buf; s.connect(g); s.start(c.currentTime + 0.22); s.onended = over; this.talks = s; this.talk = 1; return { end: () => { const t = c.currentTime; if (this.talks === s) { this.talks = null; this.talk = 0; } g.gain.setTargetAtTime(0, t, 0.07); try { s.stop(t + 0.45); } catch { /* over already */ } } }; }
   /** the music makes room for something large. much: 0 to 1, for so many seconds */
   give(much, t, sec) { const g = this.under.gain; g.setTargetAtTime(0.80 * (1 - much), t, 0.03); g.setTargetAtTime(0.80, t + sec, 0.35); }
   /** what the orchestra still had to play in a scene that is over */
@@ -122,7 +124,7 @@ export class Sound {
   }
   update(g) {
     this.g = g; const c = this.c; if (!c) return; if (!this.on && !this.offline) { if (c.state === 'running' && c.currentTime > this.off + 0.6) c.suspend(); return; } const t = (this.t = c.currentTime), x = g.cross, n = x.now, half = Math.PI / 2; this.feel(g, t); const m = this.m, lift = this.stage === 'title' ? 0.7 * smooth(0.5, 6, this.fall) : 1; if (this.raw.size) this.buf(this.raw.keys().next().value);      // one a picture, so that no world has to wait for its own
-    this.duck = Math.max(t < this.hush ? 1 : 0, this.duck - m.dt * 0.6); if (t >= this.beat) { const p = this.ride.gain; this.beat = t + 0.25; p.cancelScheduledValues(t); p.setTargetAtTime(1, t, 0.15); p.setTargetAtTime(0, t + 0.9, 0.25); }      // the picture stands still: so do the wheels
+    this.to(this.step.gain, this.talk ? 0.50 : 1, this.talk ? 0.10 : 0.45); this.duck = Math.max(t < this.hush ? 1 : 0, this.duck - m.dt * 0.6); if (t >= this.beat) { const p = this.ride.gain; this.beat = t + 0.25; p.cancelScheduledValues(t); p.setTargetAtTime(1, t, 0.15); p.setTargetAtTime(0, t + 0.9, 0.25); }      // the picture stands still: so do the wheels
     // where he is, or suddenly is
     if (this.carry && (!n || n.t > 1.35)) { this.score.cross(this.carry, t); this.carry = null; }          // in the middle of an escape the chord waits until he goes through the hole
     if (n && this.now !== n) { this.tone(96, t, 2.8, 0.46, this.rip, { slide: 29, attack: 0.03 }); this.tone(48.5, t + 0.05, 3.6, 0.35, this.near, { slide: 31, attack: 0.4 }); if (this.scene) this.carry = n.to; else this.score.cross(n.to, t); this.here = n.to; } else if (!n && this.here !== x.here) { if (this.here === null) this.score.fresh(x.here); else { this.soon.length = 0; this.score.jump(x.here, t); } this.here = x.here; } this.now = n;

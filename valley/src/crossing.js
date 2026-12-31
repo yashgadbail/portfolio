@@ -63,9 +63,9 @@ export class Crossing {
   floor(x, z) { const b = this.now.b; _p.set(x, 0, z).applyMatrix4(this.T); const X = _p.x, Z = _p.z; nearest(b.way, X, Z, b.s, _n); return b.way.ground(X, Z, _n.s, _n.side) - b.gy + this.g.rider.gy; }
   /** a world that could not be loaded is left out of the journey */
   lost(name) { return name !== 'valley' && !this.views[name] && !!this.g.failed?.[name]; }
-  /** to any stop on the map: through a hole in the road into another world, or, within this one, while the picture is dark for a moment */
+  /** to any stop on the map, or as soon as its world has loaded: through a hole in the road into another world, or, within this one, while the picture is dark for a moment */
   travel(stop) {
-    const r = this.g.rider, name = stop.world; if (this.now || this.cut) { this.asked = stop; return true; } if (!this.views[name]) { if (!this.g.lean || this.lost(name)) return false; this.asked = stop; return true; } this.asked = null; const leg = this.legAt(stop.s, name); r.stop = undefined; r.rest = false; r.uturn = null;
+    const r = this.g.rider, name = stop.world; if (this.now || this.cut) { this.asked = stop; return true; } if (!this.views[name]) { const no = this.lost(name); this.asked = no ? null : stop; return !no; } this.asked = null; const leg = this.legAt(stop.s, name); r.stop = undefined; r.rest = false; r.uturn = null;
     if (name === this.here) { this.cut = { t: 0, s: stop.s, leg }; this.g.sound?.cue?.('cut', {}); } else { r.v = Math.max(r.v, 3); const way = LAST * Math.max(5, r.v), from = stop.s - way;                                            // he rides on while the hole opens, so he starts that much earlier and comes out at the stop itself, not past it
       this.start(name, Math.max(4, r.v * 1.1), { s: name === 'valley' ? from : Math.max(from, Math.min(stop.s, this.lo(leg))), dir: 1, side: 0.5, leg }); this.now.b.aim = stop.s; } return true;
   }

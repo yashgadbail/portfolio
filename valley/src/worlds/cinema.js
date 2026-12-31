@@ -8,6 +8,7 @@ import { at } from '../land.js';
 import { loadRange, buildRange } from '../range.js';
 import { clamp, lerp, smooth, rng, vnoise } from '../noise.js';
 import { style } from '../crossing.js';
+import { booth } from './booth.js';
 import { Film, contact } from './cinema-film.js';
 import { wolves, knoll, dark, clear, moonSky, moonlit, MOON } from './cinema-wolf.js';
 
@@ -34,7 +35,7 @@ const bare = (m) => { const g = new THREE.BufferGeometry(); g.index = m.geometry
 const again = (m) => { const c = [].concat(m).map((k) => { const n = k.clone(); n.userData = { ...k.userData }; return n; }); return c.length > 1 ? c : c[0]; };
 
 export async function build(g, get) {
-  const small = g.level > 1, [M] = await Promise.all([get(['cin_screen', 'cin_lights', 'cin_chair', 'cin_lantern', 'cin_projector', 'wolf', 'mars-rocks']), moreTextures(['sky_dusk', 'cinema_wood', 'cinema_wood_n', 'moon', 'stars'])]);
+  const small = g.level > 1, [M] = await Promise.all([get(['cin_screen', 'cin_lights', 'cin_chair', 'cin_lantern', 'cin_projector', 'wolf', 'mars-rocks', 'booth']), moreTextures(['sky_dusk', 'cinema_wood', 'cinema_wood_n', 'moon', 'stars'])]);
   const w = await Meadow.make(g, { from: FROM, to: TO, wide: 2.4, sun: { dir: [0.965, 0.205, -0.10], color: [1.0, 0.64, 0.42], power: 4.3 }, env: 0.80, floor: [0.10, 0.09, 0.05], rim: [0.62, 0.36, 0.22],
     air: { a: [0.545, 0.440, 0.370], b: [0.290, 0.325, 0.410], s: [0.90, 0.50, 0.25], d: [0.00125, 0.016, 3.0] }, mist: { a: [0.20, 0.17, 0.20], s: [1.10, 0.62, 0.36], k: [0.010, 0.34, 0.030, 230] },
     sky: { map: tex('sky_dusk'), az: 212.6, k: 0.7, lift: 0.02, tint: [0.78, 0.82, 0.79], haze: 8, fog: 0.8, soft: 2.4, glsl: 'c = mix(c, c*vec3(0.052,0.070,0.125), uFlash);' } });
@@ -92,6 +93,7 @@ export async function build(g, get) {
     for (const kind of ['oak', 'poplar']) { const G = S[kind], by2 = new Map(), cell = 40; for (const t of T[kind]) { const k = Math.floor(t.x / cell) + ',' + Math.floor(t.z / cell); (by2.get(k) ?? by2.set(k, []).get(k)).push(t); } const geo = G.meshes.map(bare); field({ name: 'cin' + kind, cell, seed: 1, bound: 13, sway, lods: geo.map((q2, i) => ({ geo: q2, mat: again(G.lods[i].mat), far: G.lods[i].far, keep: 1, max: [40, 160, 420, 700, 1000][i] })), shade: G.shade.map((q2, i) => ({ ...q2, far: [45, 150][i], max: [40, 160][i] })), fill: (Rn, x0, z0, c, push) => { for (const t of by2.get(Math.round(x0 / cell) + ',' + Math.round(z0 / cell)) ?? []) push(t.x, t.y, t.z, t.s, t.turn); } }); } } void stand; await breathe(); say('plants');
   await bite();
   // ---- the screen, and the film on it
+  booth(w, 'cinema', M.booth);
   const scr = w.put(M.cin_screen, SCREEN[0], SCREEN[1], { turn: -0.05, far: 900, look: { lit: 0 } }); scr.userData.keep = true; const film = (w.film = new Film(g)); scr.getObjectByName('screen').visible = false; const cloth = (w.cloth = new THREE.Mesh(new THREE.PlaneGeometry(10, 6), film.mat)); cloth.position.set(0, 6.6, 0.012); cloth.receiveShadow = false; scr.children[0].add(cloth); scr.updateMatrixWorld(true);
   { const seen = new Set(), y1 = scr.position.y + 1.5; scr.traverse((m) => { if (!m.isMesh || m === cloth || !m.visible) return; const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); if (v.y > y1) continue; const a = Math.round(v.x / 0.5), b = Math.round(v.z / 0.5), k = a + ',' + b; if (!seen.has(k)) { seen.add(k); solid.push([a * 0.5, b * 0.5, 0.3]); } } }); for (const o of w.lamps) solid.push([o.x, o.z, 0.2]); }
   const light = (w.shine = new THREE.PointLight(0xffffff, 0, 60, 1.7)); light.position.copy(L(-8.0, 0, 8.6)); root.add(light);
@@ -216,7 +218,7 @@ function panel(w, g) {
   const ui = g.story?.ui ?? document.getElementById('ui') ?? document.body, e = document.createElement('div'), shots = (g.quest?.photos ?? []).filter((o) => o?.canvas?.width); e.className = 'go cinema-go';
   const add = (text, plain, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (plain) b.className = 'plain'; b.onclick = (ev) => f(b, ev); b.onkeydown = (ev) => { if (ev.code === 'Space') ev.stopPropagation(); }; e.append(b); return b; };
   add('Ride again', false, () => { if (g.cinema?.again) { w.close(); g.cinema.again(); } else { w.close(); w.mode = 'gone'; w.eye = 0; g.rider.s = 3530; g.rider.v = 4; g.input.pedal = 0.62; } });
-  add('My work', true, (b) => g.story?.open(g.story.work, b)); if (shots.length) add('Save my photos', true, () => contact(shots).toBlob((o) => { const a = document.createElement('a'), url = URL.createObjectURL(o); a.href = url; a.download = 'my-ride.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 'image/jpeg', 0.92));
+  if (g.counter) add('Ticket counter', true, (b) => g.counter.open(b)); add('My work', true, (b) => g.story?.open(g.story.work, b)); if (shots.length) add('Save my photos', true, () => contact(shots).toBlob((o) => { const a = document.createElement('a'), url = URL.createObjectURL(o); a.href = url; a.download = 'my-ride.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 'image/jpeg', 0.92));
   ui.append(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('on'))); return e;
 }
 void SWAY; void material; void dress;

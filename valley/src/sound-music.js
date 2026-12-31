@@ -44,7 +44,7 @@ export class Score {
   film(q, t) { if (this.S.c) this.S.moods.at(t); }
   credits(t) { if (this.end) return; this.end = true; this.i = 0; this.q.length = 0; this.next = t + 0.7; }
   update(g, t) {
-    const n = g.cross.now, S = this.S; S.to(S.music.gain, LOUD[this.world] * (1 - 0.6 * S.duck), 0.5);
+    const n = g.cross.now, S = this.S; S.to(S.music.gain, LOUD[this.world] * (1 - 0.6 * S.duck) * (S.talk ? 0.42 : 1), S.talk ? 0.15 : 0.5);
     if (S.opening?.on || S.scene && !S.moods.calm) { /* somebody else is playing */ } else if (!n || n.t > 5) { if (this.next < t - 0.1) this.next = t + 0.1; while (this.next < t + 0.6) { const w = this[this.world] ? this.world : 'valley'; this.next += this[w](g, this.next, this.i++); } }
     for (let k = 0; k < 6 && this.q.length && this.q[0][0] < t + (k ? 0.12 : 0.45); k++) this.q.shift()[1]();      // one a picture, more only if it is getting late
   }

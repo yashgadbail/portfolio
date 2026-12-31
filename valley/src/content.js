@@ -14,6 +14,8 @@ export const projects = [
   { name: 'Swarm-Ollama', text: 'Several AI agents working together, fully local on Ollama.', tech: 'Python, Ollama', link: ['Open on GitHub', HUB + '/swarm-ollama'] },
   { name: 'Open Aadmi', text: 'Open administration tools on the web, transparent by default.', tech: 'JavaScript', link: ['Open on GitHub', HUB + '/open-aadmi'] },
 ];
+/** the coffee at the ticket counter. page: the full address of the Buy Me a Coffee page, upi: name@bank as GPay shows it. Anyone can read both. What is empty is not shown */
+export const coffee = { page: '', upi: '' };
 /** what the two home pages say about themselves, December 2026 */
 export const products = [
   { name: 'OpenWolfpack', text: 'My biggest creation. AI agents that work together as a pack and do real work for a business.', link: ['studio.mywolf.ai', 'https://studio.mywolf.ai'] },
@@ -63,7 +65,7 @@ export const cards = [
 ];
 /** [world, from metre, to metre, words] */
 export const lines = [
-  ['valley', 24, 98, 'Every good story starts somewhere ordinary.'], ['valley', 408, 446, 'Keep pedalling. The road is about to change.'],
+  ['valley', 408, 446, 'Keep pedalling. The road is about to change.'],
   ['ocean', 312, 345, 'An ocean planet, one hand deep.'], ['ocean', 590, 660, 'That is not a mountain range.'], ['ocean', 640, 678, 'Faster.'],
   ['valley', 812, 860, 'And back home, in blossom.'],
   ['desert', 1100, 1165, 'Somewhere red, far from the sun.'], ['desert', 1375, 1418, 'Noon. The ship leaves without you.'], ['desert', 1705, 1748, 'Hold on to the wheel.'],
@@ -71,7 +73,7 @@ export const lines = [
   ['scrap', 2050, 2095, 'A yard full of machines nobody switched off.'], ['scrap', 2536, 2581, 'They remember you now.'],
   ['city', 2750, 2806, 'Rain on every window. The street starts to bend.'], ['city', 3020, 3068, 'Straight up. Keep driving.'],
   ['cinema', 3168, 3206, 'Some nights you hear them before you see them.'],
-  ['valley', 3405, 3450, 'Home. The sunflowers are still here.'],
+  
 ];
 /** how to ride: [what, keyboard, touch]; an empty string leaves the line out for that kind of input */
 export const controls = [
@@ -109,5 +111,6 @@ export const credits = [
   ['Mountain heights: Mapzen terrain tiles', 'produced using Copernicus data funded by the European Union (EU-DEM), offene Daten Österreichs, SRTM and GMTED2010 courtesy of the U.S. Geological Survey, ETOPO1 NOAA', 'https://registry.opendata.aws/terrain-tiles/', 'open data'],
   ['Hiker, wyvern, horse, stag, swan and dinosaurs', 'Grab3D', 'https://grab3d.com/', 'CC0'], ['Spacecraft, manta ray, wrecks, robots, city, jungle plants, camp and stage', 'Tevy', 'https://tevy.dev/models', 'CC0'],
   ['Rocks, plants, ground, stone, wood, leaf and skies', 'Poly Haven', 'https://polyhaven.com/', 'CC0'], ['Archivo typeface', 'The Archivo Project Authors, Omnibus-Type', 'https://fonts.google.com/specimen/Archivo', 'OFL 1.1'], ['three.js', 'the three.js authors', 'https://threejs.org/', 'MIT'],
+  ['Kokoro-82M, the voice of the storyteller', 'hexgrad', 'https://huggingface.co/hexgrad/Kokoro-82M', 'Apache 2.0'],
   ['meshoptimizer', 'Arseny Kapoulkine', 'https://github.com/zeux/meshoptimizer', 'MIT'], ['Draco', 'Google', 'https://github.com/google/draco', 'Apache 2.0'], ['Basis Universal', 'Binomial LLC', 'https://github.com/BinomialLLC/basis_universal', 'Apache 2.0'],
 ];

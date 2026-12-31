@@ -64,6 +64,10 @@ export class Director {
       if (q.kind === 'moment' && this.rest > (q.rest ?? BREATH) && !g.play?.now && r.s >= q.at && r.s < q.at + 25 && !r.free && r.idle > 0.6 && !Q?.roll && (q.anyway || !Q?.can || r.s > q.at + 12) && (q.when?.(g) ?? true)) return q; }
     return null;
   }
+  /** who comes along very fast is slowed down a little before a scene begins, so that the first picture does not stop him dead */
+  ease() {
+    const x = this.g.cross, r = this.g.rider; if (r.v <= 17 || !this.on || r.free || r.dir < 0 || x.now || x.cut) return; for (const q of this.L) { if (q.world !== x.here || this.done.has(q.id)) continue; const far = q.kind === 'escape', d = (far ? q.s0 : q.at) - r.s; if (d > 0 && d < 55 && (far ? q.leg === x.leg && x.views[q.to] : this.rest + d / r.v > (q.rest ?? BREATH) && (q.when?.(this.g) ?? true))) r.v = Math.min(r.v, Math.max(17, q.V(0) + d * 0.42)); }
+  }
   // ---------- playing
   start(q) {
     const g = this.g, r = g.rider, side0 = clamp(r.side, -1.3, 1.3); this.done.add(q.id); this.now = { q, S: q.S, t: 0, shot: -1, shotAt: 0, cue: 0, side0, s0: q.kind === 'escape' ? q.s0 : r.s, skip: 0 }; g.play?.drop(); r.uturn = null; r.rest = false; r.stop = undefined; r.free = false; r.dir = 1; r.fix = 0;
@@ -71,7 +75,7 @@ export class Director {
   }
   /** before anything moves: how long this picture lasts in film time, and where he has to be at its end */
   before(dt) {
-    if (!this.now) { this.sow(); this.rest = this.g.cross.now || this.g.story.mode !== 'ride' ? 0 : this.rest + dt; const q = this.pick(); if (!q) return dt; this.start(q); } const n = this.now; if (n.turned && !this.g.cross.now) { this.stop(false); return dt; } if (n.skip > 0) { n.skip += dt / 0.16; if (n.skip >= 2) { this.stop(true); return dt; } }
+    if (!this.now) { this.sow(); this.rest = this.g.cross.now || this.g.story.mode !== 'ride' ? 0 : this.rest + dt; const q = this.pick(); if (!q) { this.ease(); return dt; } this.start(q); } const n = this.now; if (n.turned && !this.g.cross.now) { this.stop(false); return dt; } if (n.skip > 0) { n.skip += dt / 0.16; if (n.skip >= 2) { this.stop(true); return dt; } }
     if (n.t >= n.q.len) { this.stop(false); return dt; } dt *= clamp(n.q.slow?.(n.t) ?? 1, 0.05, 1.5); n.t = Math.min(n.t + dt, n.q.len + 1e-6); this.drive(); if (n.q.turn !== undefined && !n.turned && !n.skip && n.t >= n.q.turn) this.open(n); return dt;
   }
   drive() { const n = this.now, q = n.q, a = this.act, t = n.t; a.s = n.s0 + q.way(t); a.v = q.V(t); a.side = q.side?.(t, n.side0) ?? n.side0; q.act?.(t, a, q.S); this.input.pedal = a.pedal; this.input.sprint = a.sprint; }

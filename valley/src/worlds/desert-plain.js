@@ -30,7 +30,7 @@ export function plainRise(s, side = 0) {
 // ---------- the large dunes beside it: [middle x, z, height, half length, width towards the wind, width behind the top, how much it winds]
 const LARGE = [[-160, -392, 15, 82, 60, 42, 7], [-178, -286, 9, 52, 44, 30, 5], [-352, -398, 11, 66, 52, 34, 6], [-392, -300, 13, 70, 56, 40, 7]];
 /** the ship: where its stern went into the sand, metre and metres to the side */
-const SHIP = at(1147, 45, V()), LEAN = 0.70, TIP = V(0.60, 0, 0.80).normalize();
+const SHIP = at(1147, 45, V()), LEAN = 0.25, TIP = V(0.60, 0, 0.80).normalize();
 export function plainHills(x, z, n) {
   const far = n.d > 900; if (!far && n.s >= OLD || z > -150) return 0; let h = 0;
   for (const [cx, cz, A, L, Wa, Wb, wind] of LARGE) { const dx = x - cx, dz = z - cz, t = (dx * -WZ + dz * WX) / L; if (t < -1 || t > 1) continue; const b = dx * WX + dz * WZ + wind * Math.sin(t * 3.1 + cx) + 2.5 * vnoise(t * L * 0.05 + cx, 7), W = b < 0 ? Wa : Wb, k = Math.abs(b) / W; if (k > 1.02) continue; const e = clamp(1.03 - Math.sqrt(k * k + 0.0016)); h += A * (1 - t * t) ** 1.5 * e * e * (2 - e) * (1 + 0.12 * Math.sin(t * 5 + cz)); }
@@ -52,17 +52,10 @@ async function melt(model, jobs) {
   return [...B].map(([m, g]) => { const geo = g.length > 1 ? mergeGeometries(g) : g[0]; geo.computeBoundingSphere(); geo.computeBoundingBox(); return { geo, src: m }; });
 }
 const K = 1.15, SCALE = new THREE.Matrix4().makeScale(K, K, K), set = (pos, quat) => new THREE.Matrix4().compose(pos, quat, V(1, 1, 1)).multiply(SCALE);
-/** a long thing that lies in the sand from a to b, `up` metres of its middle line above the ground at the place where it is highest above it: [middle line at a, direction] */
-function lying(w, a, b, up) {
-  a.y = w.h(a.x, a.z); b.y = w.h(b.x, b.z); let low = 0; for (let i = 0; i <= 24; i++) { q.lerpVectors(a, b, i / 24); low = Math.min(low, w.h(q.x, q.z) - q.y); } a.y += low + up; b.y += low + up; return [a, b.clone().sub(a).normalize()];
-}
-/** the ship leans over the road; one half of its nose and one booster have come off and lie beside it */
+/** the ship that never left: whole, but sunk into the sand up to its boosters and tilted towards the road */
 export async function ship(w, rocket) {
-  const turn = (a) => new THREE.Quaternion().setFromAxisAngle(Y, a), to = (d) => new THREE.Quaternion().setFromUnitVectors(Y, d), jobs = [], block = (x, z, r) => w.solid.push([x, z, r]);
-  { const d = V(TIP.x * Math.sin(LEAN), Math.cos(LEAN), TIP.z * Math.sin(LEAN)), foot = V(SHIP.x, w.h(SHIP.x, SHIP.z), SHIP.z).addScaledVector(d, -9.5); jobs.push([/^(core|booster_L|fairing_L)/, set(foot, to(d).multiply(turn(-2.36)))]); for (let i = 0; i < 5; i++) block(SHIP.x + d.x * i * 2.2, SHIP.z + d.z * i * 2.2, 3.4); w.first = { x: SHIP.x, z: SHIP.z, d }; }
-  { const [a, d] = lying(w, at(1106, 25, V()), at(1137, 30.5, V()), 0.35); jobs.push([/^booster_R/, set(a, to(d).multiply(turn(1.2))).multiply(new THREE.Matrix4().makeTranslation(3.745, 0, 0))]); for (let i = 1; i < 14; i++) block(a.x + d.x * i * 2.45, a.z + d.z * i * 2.45, 1.9); }
-  { const [a, d] = lying(w, at(1183, -13.5, V()), at(1198, -21, V()), 0.35), v = V(0, 1, 0).applyQuaternion(to(d).invert());          // the hollow side lies in the sand
-    jobs.push([/^fairing_R/, set(a, to(d).multiply(turn(Math.atan2(v.z, -v.x) + 0.22))).multiply(new THREE.Matrix4().makeTranslation(0, -53.6, 0))]); for (let i = 0; i < 6; i++) block(a.x + d.x * (1 + i * 2.8), a.z + d.z * (1 + i * 2.8), 2.7); }
+  const d = V(TIP.x * Math.sin(LEAN), Math.cos(LEAN), TIP.z * Math.sin(LEAN)), foot = V(SHIP.x, w.h(SHIP.x, SHIP.z), SHIP.z).addScaledVector(d, -13.5);
+  const jobs = [[/^(core|booster|fairing)/, set(foot, new THREE.Quaternion().setFromUnitVectors(Y, d).multiply(new THREE.Quaternion().setFromAxisAngle(Y, -0.9)))]]; w.solid.push([SHIP.x, SHIP.z, 6.6]); w.first = { x: SHIP.x, z: SHIP.z, d };
   const g = new THREE.Group(); for (const { geo, src } of await melt(rocket, jobs)) { const m = new THREE.Mesh(geo, photo(Object.assign(src.clone(), { emissive: new THREE.Color(0) }), { ...OLD_PAINT, side: THREE.DoubleSide })); m.name = src.name; m.material.metalness *= 0.25; m.castShadow = m.receiveShadow = true; g.add(m); } g.userData = { far: 900 }; w.root.add(g); return g;
 }
 
@@ -89,7 +82,7 @@ export function jumps(w) {
   const wheels = (r) => { for (const o of r.rides.buggy?.wheels ?? []) o.o.position.y = o.r - sag + sink; }, over = (last) => { if (on && w.g.play?.now?.id === 'dune') { if (best >= 3) { late = best; wait = last ? 1.3 : 0; } w.g.play.drop(); } on = false; best = 0; };          // after the last dune the film scene may begin: then he is told his result when it is over
   return (dt, r) => {          // w.flying: no dust from wheels that do not touch the ground
     const g = w.g; w.flying = false; if (g.director?.now || g.cross.now || g.cross.cut || r.ride?.name !== 'buggy') { if (sag || sink) { sag = sink = 0; wheels(r); } air = null; on = false; best = 0; if (g.cross.now) late = 0; return; }
-    if (r.s < 1040) told = false; else if (!told && r.s < 1118 && g.story.mode === 'ride' && !g.play?.now && r.dir > 0) { told = true; g.quest?.show('Dunes ahead. The faster you are, the further you fly.', 5); }
+    if (r.s < 1040) told = false; else if (!told && r.s < 1118 && g.story.mode === 'ride' && !g.play?.now && !g.teller?.now && r.dir > 0) { told = true; g.quest?.show('Dunes ahead. The faster you are, the further you fly.', 5); }
     if (late && (wait -= dt) <= 0 && g.play && !g.play.now && g.story.mode === 'ride') { g.play.now = { ...GAME, t: 0, value: late }; g.play.end(late); late = 0; }
     const fx = -Math.sin(r.heading), fz = -Math.cos(r.heading), P = r.root.position, here = r.s > 1050 && r.s < 1215 && Math.abs(r.side) < 40, slope = (d = 0) => (h(P.x + fx * (d + 0.4), P.z + fz * (d + 0.4)) - h(P.x + fx * (d - 0.4), P.z + fz * (d - 0.4))) / 0.8;
     if (!air) {

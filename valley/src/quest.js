@@ -4,8 +4,8 @@ import './quest.css'; import { REEL } from './icons.js';
 import { at } from './land.js';
 import { paint } from './look.js';
 import { clamp, lerp, smooth } from './noise.js';
-export const REELS = ['valley', 'ocean', 'desert', 'jungle', 'scrap', 'city'];
-const OWN = { valley: { goal: 'Six films rolled off down the road. Win them back.' }, ocean: { goal: 'Stay ahead of the wave.' } }, NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six'], BIG = 1.72, RAD = 0.21 * BIG;
+import { REELS } from './reels.js'; export { REELS };
+const OWN = { valley: { goal: 'Win the six films back.' }, ocean: { goal: 'Stay ahead of the wave.' } }, NUM = ['', 'one', 'two', 'three', 'four', 'five', 'six'], BIG = 1.72, RAD = 0.21 * BIG;
 const el = (t, c, h = '') => { const e = document.createElement(t); e.className = c; e.innerHTML = h; return e; };
 const p = new THREE.Vector3(), q0 = new THREE.Vector3(), q1 = new THREE.Vector3();
 export class Quest {
@@ -16,7 +16,7 @@ export class Quest {
     this.hud = el('div', 'quest', `<div class="reels" role="img" aria-label="0 of 6 film reels won">${REEL.repeat(6)}</div><p class="goal"></p>`); this.goal = this.hud.querySelector('.goal'); this.icons = [...this.hud.querySelectorAll('svg')]; this.btn = el('button', 'act'); this.btn.type = 'button'; this.btn.setAttribute('aria-keyshortcuts', 'Space'); this.btn.onclick = () => this.press(); g.story.place(this); this.told = new Set();
   }
   /** what the space bar means here */
-  get can() { const g = this.g, x = g.cross; if (x.now || g.director?.now || g.story.mode !== 'ride') return null; const w = x.here === 'valley' ? g.hobbies : x.worlds[x.here]; return w?.act ? w : null; }
+  get can() { const g = this.g, x = g.cross; if (x.now || g.director?.now || g.story.mode !== 'ride') return null; const w = x.here === 'valley' ? g.hobbies : x.worlds[x.here]; return w?.act ? w : g.counter?.act ? g.counter : null; }
   press() { const w = this.can; if (w) { w.action(this.g.rider); this.btn.classList.remove('on'); return true; } if (this.g.story.mode === 'ride' && this.g.rider.ride?.name === 'cycle') this.g.sound?.cue?.('bell', {}); return false; }
   show(text, sec = 7) { this.goal.innerHTML = text; this.left = sec; if (!/^<b>\d/.test(text)) this.g.story.say(this.goal.textContent); }
   count(i, n, noun) { if (this.quiet) return; this.show(`<b>${i} of ${n}</b> ${noun ?? ''}`, 4.5); if (i >= n) this.show(`<b>${i} of ${n}</b> ${noun ?? ''}`, 3); }
@@ -43,8 +43,9 @@ export class Quest {
   got() { const n = this.won.size; this.icons.forEach((e, i) => e.classList.toggle('won', this.won.has(REELS[i]))); this.hud.firstChild.setAttribute('aria-label', `${n} of 6 film reels won`); this.show(n < 6 ? `Reel <b>${NUM[n]} of six</b> is yours.` : 'All six films are back.', 5); this.g.sound?.cue?.('reel', {}); }
   update(dt) {
     const g = this.g, x = g.cross, r = g.rider, on = g.story.mode === 'ride'; this.hud.classList.toggle('on', on);
-    if (on && !x.now && x.here !== this.at) { const first = this.at === null; this.at = x.here; this.left = 0; const home = x.here === 'valley' && (x.leg > 0 || this.won.has('valley')), w = OWN[x.here] ?? x.worlds[x.here]?.quest; if (this.roll) this.end(); this.quiet = home; if (w?.goal && !home && !(x.here in OWN && this.won.has(x.here))) this.wait = [first ? 2.4 : 0.8, w.goal]; }
-    if (this.wait && (this.wait[0] -= dt) < 0) { this.show(this.wait[1], 8); this.wait = null; }
+    if (on && !x.now && x.here !== this.at) { const first = this.at === null; this.at = x.here; this.left = 0; const home = x.here === 'valley' && (x.leg > 0 || this.won.has('valley')), w = OWN[x.here] ?? x.worlds[x.here]?.quest; if (this.roll) this.end(); this.quiet = home; if (w?.goal && !home && !(x.here in OWN && this.won.has(x.here))) this.wait = [first && !g.teller?.due ? 2.4 : 0.6, w.goal];
+      if (first && g.counter?.hello) { const n = this.won.size; g.counter.hello = false; this.wait = [0.6, n ? `Welcome back. ${n} of 6 reels are yours again.` : 'Welcome back. Your best scores are here again.']; } }
+    if (this.wait && !g.teller?.due && (this.wait[0] -= dt) < 0) { this.show(this.wait[1], 8); this.wait = null; }
     if (on && !x.now && !this.roll && !g.director?.now) { if (x.here === 'valley' && r.s > 118 && r.s < 176) this.reel('valley'); if (x.here === 'ocean' && r.s > 616 && r.s < 640) this.reel('ocean'); }
     if (this.owed && on && !x.now && !g.director?.now && !this.roll) this.give(this.owed);
     this.left -= dt; this.goal.classList.toggle('on', on && this.left > 0 && !x.now); const a = this.can; if (a && a.act !== this.said) { this.said = a.act; const t = a.act[0].toUpperCase() + a.act.slice(1); this.btn.innerHTML = `<kbd aria-hidden="true">Space</kbd><span>${t}</span>`; if (!this.told.has(t)) { this.told.add(t); this.g.story.say(this.g.story.ui.classList.contains('touch') ? `${t}: button at the bottom right.` : `${t}: press the space bar.`); } } if (!a) this.said = null; this.btn.classList.toggle('on', !!a);

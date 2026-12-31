@@ -1,4 +1,4 @@
-// The five horses under the blossoms. They stand on the road and beside it, lift their heads as he comes, and gallop with him, out of the avenue and through the open field as far as the big oak. Whoever wants to can race them there.
+// The five horses under the blossoms. They graze beside the road, lift their heads as he comes, and gallop with him, out of the avenue and through the open field as far as the big oak. Whoever wants to can race them there.
 import { at, crop, STEPS } from './land.js';
 import { FENCES, nearest } from './ways.js';
 import { clamp, lerp, smooth } from './noise.js';
@@ -12,17 +12,17 @@ const line = (K) => (x) => { let i = 0; while (i < K.length - 2 && x > K[i + 1][
 /** the finish, the metre from which nobody waits for anybody any more, and where the race can still begin */
 const OAK = 1120, LAST = 1052, FROM = 896, TILL = 962;
 /* One line for each horse, in the order in which they run, the slowest first.
-   home: metre, metres to the right, turned away from the way he rides. lane: where it gallops, metre by metre: around the lantern at 940 and 1014, the big stones at 952 and 1006, and on the right side out through the gap before the fence begins.
+   home: metre, metres to the right, turned away from the way he rides. lane: where it gallops, metre by metre: between the road and the trees, and on the right side out through the gap before the fence begins.
    lead: how far ahead of him it likes to be. pace: how fast it is after that metre and how fast when it reaches the oak, metres a second: three of them get tired. wait: how long it hesitates. rest: where it stops behind the oak */
 const HERD = [
-  { home: [916.5, -2.9, -0.75], lead: 0.9, pace: [7.9, 7.1], wait: 0.10, rest: [1160, -10.5], lane: [[920, -2.3], [932, -2.05], [944, -1.95], [950, -1.6], [957, -1.6], [966, -2.1], [1000, -1.95], [1019, -1.95], [1034, -2.35], [1118, -2.35], [1126, -1.95], [1132, -1.95]] },
-  { home: [920, 2.9, 1.05], lead: 4.3, pace: [8.7, 7.0], wait: 0.0, rest: [1152, 13], lane: [[924, 2.5], [932, 1.9], [936, 1.75], [943, 1.75], [952, 2.3], [975, 2.3], [983, 1.85], [998, 1.85], [1008, 2.7], [1020, 4.2], [1034, 5.4], [1110, 5.4], [1130, 5.6]] },
-  { home: [925, -0.2, -1.75], stand: true, lead: 7.4, pace: [9.4, 6.6], wait: 0.05, rest: [1167, -14.5], lane: [[928, -0.6], [944, -0.9], [1010, -0.9], [1030, -1.0], [1120, -1.0], [1132, -1.2]] },
-  { home: [932.5, -2.7, -1.1], lead: 10.4, pace: [10.0, 8.0], wait: 0.15, rest: [1156, -18], lane: [[934, -2.1], [944, -1.95], [950, -1.6], [957, -1.6], [966, -2.0], [1016, -1.95], [1036, -2.4], [1056, -4.9], [1100, -5.0], [1116, -5.5], [1140, -5.5]] },
-  { home: [929.5, 2.8, 0.95], lead: 13.4, pace: [11.2, 10.8], wait: 0.05, rest: [1158, 18], lane: [[936, 1.7], [945, 1.7], [956, 1.5], [996, 1.4], [1008, 2.4], [1020, 4.0], [1034, 5.2], [1130, 5.6]] },
+  { home: [916.5, -3.9, -0.75], lead: 1.4, pace: [7.9, 7.1], wait: 0.10, rest: [1160, -10.5], lane: [[920, -3.6], [936, -3.45], [1018, -3.45], [1036, -4.3], [1112, -4.4], [1124, -5.5], [1136, -5.5]] },
+  { home: [920, 3.9, 1.05], lead: 4.3, pace: [8.7, 7.0], wait: 0.0, rest: [1152, 13], lane: [[924, 3.6], [936, 3.5], [1010, 3.45], [1030, 5.4], [1110, 5.6], [1130, 5.6]] },
+  { home: [926, -3.5, -1.75], stand: true, lead: 7.4, pace: [9.4, 6.6], wait: 0.05, rest: [1167, -14.5], lane: [[930, -3.4], [1018, -3.4], [1036, -3.9], [1112, -4.0], [1124, -5.5], [1136, -5.6]] },
+  { home: [934, -4.0, -1.1], lead: 10.4, pace: [10.0, 8.0], wait: 0.15, rest: [1156, -18], lane: [[938, -3.7], [1018, -3.6], [1036, -5.2], [1112, -5.3], [1124, -5.7], [1140, -5.7]] },
+  { home: [930.5, 3.9, 0.95], lead: 12.6, pace: [11.2, 10.8], wait: 0.05, rest: [1158, 18], lane: [[936, 3.6], [1010, 3.55], [1030, 5.9], [1130, 6.0]] },
 ].map((o) => ({ ...o, lane: line(o.lane) }));
-/** how far to the side they can give way to him, left and right of the road: big stones and the lantern stand in between */
-const LEFT = line([[900, -2.6], [906, -3.0], [934, -3.0], [947, -1.6], [957, -1.6], [964, -3.0], [984, -3.0], [1001, -1.95], [1018, -1.95], [1022, -3.2], [1040, -5.8], [1140, -5.8]]), RIGHT = line([[900, 2.2], [912, 3.0], [934, 3.0], [937, 1.8], [943, 1.8], [947, 2.5], [976, 3.0], [979, 2.7], [983, 1.9], [998, 1.9], [1006, 6], [1140, 6.4], [1146, 30]]);
+/** how far to the side they can give way to him, left and right of the road: the trees of the avenue and big stones in the field stand there */
+const LEFT = line([[900, -5.3], [1024, -5.3], [1040, -5.5], [1140, -5.8]]), RIGHT = line([[900, 5.3], [1016, 5.3], [1030, 6.6], [1140, 6.6], [1146, 30]]);
 /** the fence on the right, and the big stone on the left just behind the oak: one goes round it on the side one is on */
 const between = (s) => s > 1036 && s < 1155, stone = (h, t, X) => h.s < 1132 && X > 1119 && h.i !== 1 && h.i !== 4 ? (h.side < -3.4 ? min(t, -5.4) : max(t, -1.9)) : t;
 
@@ -112,7 +112,7 @@ export class Herd {
       const calm = smooth(0, 1.2, this.t - h.t0), lead = o.lead * lerp(1, 0.16, this.effort) + 0.7 * sin(this.t * 0.55 + h.i * 1.9), stay = clamp(r.v + 0.75 * (lead - a), 3.2, 12.6), last = smooth(LAST - 4, LAST + 8, him.S); const own = lerp(...o.pace, smooth(LAST + 8, OAK - 14, s)); v1 = lerp(stay, own, him.fwd ? last : 0) * lerp(0.75, 1, calm); if (a > 30) v1 = min(v1, max(6.5, r.v)); h.hurry = a < 6 ? 1.55 : 1.25; h.nimble = v < 3 ? 1.9 : 1.15;
     }
     // room for him: they keep to their side of him, and where there is no room for two one waits or runs on
-    if (him.on && a > -6 && a < 9) { const gap = h.side - him.side, e = sign(gap) || (right ? 1 : -1), k = smooth(9, 5, a) * smooth(-6, -4, a), edge = him.side + e * 1.95; if (e * (edge - t) > 0) t = lerp(t, edge, k); h.tight = abs(gap) < 1.5; if (h.tight && v1 > 0 || h.tight && a > 0 && h.mood === 'run') { if (a > -0.4) v1 = max(v1, min(12.8, r.v + 1.5 * max(0, 4.4 - a))); else v1 = min(v1, max(0, r.v - 1.3 * max(0, 4.2 + a))); h.hurry = 1.9; h.brake = 1.8; } } else h.tight = false;
+    if (him.on && a > -6 && a < 9) { const gap = h.side - him.side, e = sign(gap) || (right ? 1 : -1), k = smooth(9, 5, a) * smooth(-6, -4, a), edge = him.side + e * 2.3; if (e * (edge - t) > 0) t = lerp(t, edge, k); h.tight = abs(gap) < 1.5; if (h.tight && v1 > 0 || h.tight && a > 0 && h.mood === 'run') { if (a > -0.4) v1 = max(v1, min(12.8, r.v + 1.5 * max(0, 4.4 - a))); else v1 = min(v1, max(0, r.v - 1.3 * max(0, 4.2 + a))); h.hurry = 1.9; h.brake = 1.8; } } else h.tight = false;
     if (h.mood !== 'field') { const m = s + ahead * 0.5; t = clamp(t, max(LEFT(X), LEFT(m), LEFT(s + 1)), min(RIGHT(X), RIGHT(m), RIGHT(s + 1))); } if (h.mood !== 'field' && right && between(X)) t = max(t, 4.7); t = stone(h, t, X);
     for (const q of this.L) { if (q === h) continue; const d = q.s - s, g = abs(q.side - h.side); if (d > 0 && d < 5.4 && g < 1.25) v1 = min(v1, max(0.6, q.v + 1.1 * (d - 3.5))); else if (abs(d) < 2.8 && g < 1.5) t += (h.side >= q.side ? 1 : -1) * (1.5 - g) * 0.8; }
     if (h.mood === 'off') { want.v = 0; want.om = 0; return; } at(X, t, p); const e = turnOf(atan2(p.x - h.x, p.z - h.z) - h.yaw); want.om = clamp(e * 2.3, -2.2, 2.2); want.v = abs(e) > 0.9 ? min(v1, 2.4) : v1;

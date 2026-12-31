@@ -10,7 +10,8 @@ export const FURTHER = { desert: () => import('./desert.js'), jungle: () => impo
 const frame = async () => { do await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); while (window.__game?.director?.now); };
 /** g: game, get(names): models */
 export async function further(g, get, only) {
-  for (const name in FURTHER) { if (only && !only.includes(name)) continue; if (g.cross.worlds[name]) continue; await single(g, get, name); }
+  // where he wants to go now comes first, the rest in the order of the way
+  const L = Object.keys(FURTHER).filter((n) => !only || only.includes(n)); while (L.length) { const [name] = L.splice(Math.max(0, L.indexOf(g.cross.asked?.world)), 1); if (!g.cross.worlds[name]) await single(g, get, name); }
 }
 export async function single(g, get, name) {
     try { const t0 = performance.now(), n = Object.keys(g.rider.rides).length, m = await part(FURTHER[name]), w = await m.build(g, get); await settle(g, w); const fresh = Object.keys(g.rider.rides).length > n, K = Object.keys(FURTHER), last = K[K.indexOf(name) - 1] ?? 'valley'; if (fresh) await vehicles(g, name, (k) => g.lean || k === last); g.cross.add(name, w, m.info); w.quest = m.quest; await g.director?.prepare(name); if (fresh && !g.lean) await vehicles(g, name, (k) => k !== last); (window.__log ??= []).push([name + ' ready', Math.round(performance.now() - t0)]); } catch (e) { console.error(name, e); (g.failed ??= {})[name] = String(e.stack ?? e); }

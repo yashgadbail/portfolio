@@ -1,0 +1,22 @@
+.crawl { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: #000; font-family: Archivo, 'Arial Narrow', sans-serif; }
+.crawl .sky { position: absolute; max-width: none; opacity: 0; will-change: transform, opacity; }
+.crawl .dim { position: absolute; inset: 0; background: #000; opacity: .34; will-change: opacity; }
+.crawl .once { position: absolute; left: 8vw; right: 8vw; top: 44%; margin: 0 auto; max-width: 17em; text-align: center; text-wrap: balance; font-size: clamp(26px, min(4.6vh, 7.4vw), 48px); font-weight: 520; line-height: 1.2; color: #f3ead9; opacity: 0; will-change: opacity; }
+/* the text lies on a plane that leans away from the viewer; its near edge is the lower edge of the window */
+.crawl .space { position: absolute; inset: 0; perspective: 84vh; perspective-origin: 50% 73%; -webkit-mask-image: linear-gradient(#0000 30%, #000 56%); mask-image: linear-gradient(#0000 30%, #000 56%); }
+.crawl .plane { position: absolute; left: 0; right: 0; bottom: 0; height: 0; transform: rotateX(46deg); transform-style: preserve-3d; }
+.crawl .roll { position: absolute; top: 0; left: 50%; width: 18.5em; margin-left: -9.25em; font-size: min(5.7vh, 4.9vw); line-height: 1.24; font-weight: 660; font-stretch: 80%; color: #ffc42e; will-change: transform; }
+.crawl.tall .roll { width: 13.2em; margin-left: -6.6em; font-size: 7.05vw; }
+.crawl .roll span { display: block; white-space: nowrap; } .crawl .roll span:not(:last-child) { text-align-last: justify; }
+.crawl .roll > * { margin: 0 0 .78em; font-size: 1em; text-align: justify; hyphens: none; } .crawl .roll h3 { margin-bottom: .1em; text-align: center; font-weight: 600; } .crawl .roll h2 { text-align: center; font-weight: 820; font-size: 1.62em; line-height: 1.1; text-transform: uppercase; margin-bottom: .6em; } .crawl .roll .far { margin-top: 42vh; }
+.crawl .no { position: absolute; z-index: 3; top: max(clamp(18px, 4.4vh, 44px), env(safe-area-inset-top)); right: clamp(16px, 5vw, 88px); bottom: auto; left: auto; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: #f3ead9; font: 600 18px/1 Archivo, 'Arial Narrow', sans-serif; cursor: pointer; box-shadow: inset 0 0 0 1.5px rgb(243 234 217 / .75); text-decoration: none; animation: none; }
+.crawl .no span { display: block; padding: 14px 24px; } .crawl .no .lit { position: absolute; inset: 0; border-radius: 4px; background: #f3ead9; color: #17130c; opacity: 0; } .crawl .no:hover { text-decoration: none; } .crawl .no:hover .lit, .crawl .no:active .lit { opacity: 1; } .crawl .no:focus-visible { outline: 2px solid #ffc46b; outline-offset: 3px; }
+.crawl .hand { position: absolute; z-index: 4; left: 0; top: 0; pointer-events: none; will-change: transform; } .crawl > .hand { transform: translate3d(110vw, 0, 0); }
+.crawl .tip { width: 27px; transform-origin: 8% 5%; } .crawl .tip svg { display: block; width: 100%; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .55)); }
+/* before it begins: one question */
+.crawl .gate { position: absolute; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(24px, 4.4vh, 42px); padding: 0 24px 4vh; text-align: center; opacity: 0; transition: opacity .7s; } .crawl .gate.on { opacity: 1; } .crawl .gate.off { opacity: 0; transition: opacity .36s; pointer-events: none; }
+.crawl .gate p { margin: 0; max-width: 14em; text-wrap: balance; font-size: clamp(27px, min(5vh, 7.6vw), 52px); font-weight: 560; line-height: 1.16; color: #f3ead9; }
+.crawl .both { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.crawl .gate button { position: static; margin: 0; padding: 17px 28px; border: 0; border-radius: 4px; background: #f3ead9; color: #17130c; font: 640 19px/1 Archivo, 'Arial Narrow', sans-serif; cursor: pointer; animation: none; text-decoration: none; } .crawl .gate button:hover { background: #fff; color: #17130c; text-decoration: none; }
+.crawl .gate .mute { background: none; color: #f3ead9; box-shadow: inset 0 0 0 1.5px rgb(243 234 217 / .6); } .crawl .gate .mute:hover { background: none; color: #fff; box-shadow: inset 0 0 0 1.5px #fff; } .crawl .gate button:focus-visible { outline: 2px solid #ffc46b; outline-offset: 3px; }
+.crawl.tall .both { flex-direction: column; width: min(82vw, 320px); }

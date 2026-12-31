@@ -36,11 +36,11 @@ export class Sound {
     try { const w = (this.hand = new Worker(new URL('./sound.worker.js', import.meta.url), { type: 'module' })), end = () => { w.terminate(); this.hand = null; }; w.onmessage = ({ data }) => { if (data) { if (!this.B[data[0]]) this.raw.set(data[0], data); } else end(); }; w.onerror = end; } catch { /* then each of them is made when it is needed */ }
   }
   /** while the title is showing: what the worker has finished is laid ready, one piece at a time, so that the first key press costs nothing */
-  ahead() { if (this.c) return false; if (!this.idle) { try { this.idle = new (window.AudioContext || window.webkitAudioContext)(); this.idle.suspend(); } catch { this.idle = {}; } return true; } if (!this.ir) { this.ir = hall(this.idle.sampleRate ?? 48000); return true; } const n = this.raw.keys().next().value; if (!n) return false; this.buf(n); return true; }
+  ahead() { if (this.c) return false; if (!this.idle && window.__lead?.ctx) this.idle = window.__lead.ctx; if (!this.idle) { try { this.idle = new (window.AudioContext || window.webkitAudioContext)(); this.idle.suspend(); } catch { this.idle = {}; } return true; } if (!this.ir) { this.ir = hall(this.idle.sampleRate ?? 48000); return true; } const n = this.raw.keys().next().value; if (!n) return false; this.buf(n); return true; }
   /** needs a click or a key first; browsers insist on that */
   start(ctx) {
     this.asked = true; if (this.c) { if (this.on && !this.offline) this.wake(); return; } if (!this.on && !ctx || window.__fail) return;
-    const c = (this.c = ctx ?? (this.idle?.resume ? this.idle : new (window.AudioContext || window.webkitAudioContext)())); this.offline = !!ctx; if (!ctx) this.wake();
+    const c = (this.c = ctx ?? window.__lead?.ctx ?? (this.idle?.resume ? this.idle : new (window.AudioContext || window.webkitAudioContext)())); this.offline = !!ctx; if (!ctx) this.wake();
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 10; lim.ratio.value = 7; lim.attack.value = 0.004; lim.release.value = 0.22;
     const lid = c.createWaveShaper(); lid.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1, a = Math.abs(x); return Math.sign(x) * (a < 0.45 ? a : 0.45 + 0.24 * Math.tanh((a - 0.45) / 0.24)); });      // nothing ever gets past -3 dB
     this.out = this.gain(0); this.out.connect(lim).connect(lid).connect(c.destination); this.out.gain.setTargetAtTime(this.on ? LOUD : 0, c.currentTime, 0.5);
@@ -54,10 +54,10 @@ export class Sound {
   }
   /** a phone may take the sound away, for a call or in the background, and gives it back only when it is asked, sometimes only at the next touch */
   wake() { const c = this.c; if (c && c.state !== 'running' && c.state !== 'closed' && !document.hidden) c.resume()?.catch?.(() => { /* at the next touch, then */ }); }
-  /** while the ride is still loading nobody draws a picture, and the page may stand still for seconds: the opening looks after itself, far ahead */
+  /** while the ride is still loading nobody draws a picture, and the page may stand still for seconds: the opening looks after itself, far ahead. After the fanfare of the climbing text (overture.js) it does not begin with nothing at all, but with the third bar */
   tick() {
     const c = this.c, o = this.opening; if (!o) { clearInterval(this.clock); return; } if (window.__fail) { this.opening = null; this.out.gain.setTargetAtTime(0, c.currentTime, 0.4); setTimeout(() => c.suspend(), 2500); return; }
-    if (!this.on) { if (this.stage === 'load' && c.state === 'running' && c.currentTime > this.off + 0.6) c.suspend(); return; } if (c.state === 'running' && this.ready('bow38') && this.ready('bow50')) o.run(c.currentTime, this.stage === 'load' ? 8 : 1.6);
+    if (!this.on) { if (this.stage === 'load' && c.state === 'running' && c.currentTime > this.off + 0.6) c.suspend(); return; } if (window.__lead?.busy) { o.bar = 2; return; } if (c.state === 'running' && this.ready('bow38') && this.ready('bow50')) o.run(c.currentTime, this.stage === 'load' ? 8 : 1.6);
   }
   /** whether a piece of raw material is there, or will never come from the worker */
   ready(name) { return !!this.B[name] || this.raw.has(name) || !this.hand; }
@@ -123,7 +123,8 @@ export class Sound {
     const sp = r.ride?.o?.speeds ?? [7, 9, 12], want = i.brake || !i.pedal || r.rest ? 0 : i.sprint ? sp[2] : i.pedal > 0.9 ? sp[1] : sp[0], push = want ? clamp(0.26 + (want - m.v) * 0.32 + (r.pitch ?? 0) * 2.2, 0.05, 1) : 0; m.load = lerp(m.load, push, 1 - Math.exp(-m.dt * 6));
   }
   update(g) {
-    this.g = g; const c = this.c; if (!c) return; if (!this.on && !this.offline) { if (c.state === 'running' && c.currentTime > this.off + 0.6) c.suspend(); return; } const t = (this.t = c.currentTime), x = g.cross, n = x.now, half = Math.PI / 2; this.feel(g, t); const m = this.m, lift = this.stage === 'title' ? 0.7 * smooth(0.5, 6, this.fall) : 1; if (this.raw.size) this.buf(this.raw.keys().next().value);      // one a picture, so that no world has to wait for its own
+    this.g = g; const c = this.c; if (!c || g.post?.hidden) return;                  // hidden: a world change is only being practised, behind the opening (post.js, warm)
+    if (!this.on && !this.offline) { if (c.state === 'running' && c.currentTime > this.off + 0.6) c.suspend(); return; } const t = (this.t = c.currentTime), x = g.cross, n = x.now, half = Math.PI / 2; this.feel(g, t); const m = this.m, lift = this.stage === 'title' ? 0.7 * smooth(0.5, 6, this.fall) : 1; if (this.raw.size) this.buf(this.raw.keys().next().value);      // one a picture, so that no world has to wait for its own
     this.to(this.step.gain, this.talk ? 0.50 : 1, this.talk ? 0.10 : 0.45); this.duck = Math.max(t < this.hush ? 1 : 0, this.duck - m.dt * 0.6); if (t >= this.beat) { const p = this.ride.gain; this.beat = t + 0.25; p.cancelScheduledValues(t); p.setTargetAtTime(1, t, 0.15); p.setTargetAtTime(0, t + 0.9, 0.25); }      // the picture stands still: so do the wheels
     // where he is, or suddenly is
     if (this.carry && (!n || n.t > 1.35)) { this.score.cross(this.carry, t); this.carry = null; }          // in the middle of an escape the chord waits until he goes through the hole

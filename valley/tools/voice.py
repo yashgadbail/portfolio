@@ -1,6 +1,8 @@
 """The projectionist's voice: speaks every line of src/tale.json with Kokoro (open weights, Apache 2.0) on this computer.
   python tools/voice.py try            one line with every male voice, and how deep each of them is
   python tools/voice.py make [en|hi]   all lines, as wav in source/voice/
+  python tools/voice.py opening [id..] what he says in the opening (src/opening.json), only in English, like the text there
+  python tools/voice.py only id ..     single lines of src/tale.json, in both languages
 Needs onnxruntime, misaki and espeakng_loader, and the two model files named below. Nothing is sent anywhere."""
 import json, os, sys, time, wave
 import numpy as np
@@ -59,6 +61,12 @@ if __name__ == '__main__':
         for lang, L in (('en', [[('am_onyx', 1)], [('am_onyx', .55), ('am_michael', .45)], [('am_onyx', .5), ('am_fenrir', .5)], [('bm_lewis', .5), ('am_onyx', .5)]]), ('hi', [[('hm_omega', 1)], [('hm_omega', .7), ('am_onyx', .3)], [('hm_omega', .5), ('hm_psi', .2), ('am_onyx', .3)], [('hm_omega', .55), ('am_onyx', .45)]])):
             p = sounds(LINES['scrap'][lang], lang); _, speed, k = CAST[lang]
             for i, m in enumerate(L): x = dress(lower(speak(p, m, speed / k), k)); save(f'try-{lang}-{i}', x); print(lang, m, f'{pitch(x):.0f} Hz {len(x) / SR:.1f} s')
+    elif how == 'opening':
+        L = json.load(open(os.path.join(ROOT, 'src', 'opening.json'), encoding='utf-8')); v, speed, k = CAST['en']; PACE = {'now': 0.86, 'why': 1.0, 'who': 1.0, 'wait': 1.12, 'film1': 0.94}
+        for id in sys.argv[2:] or L: p = sounds(L[id], 'en'); x = dress(lower(speak(p, v, PACE.get(id, 0.98) / k), k)); save(f'open-{id}', x); print(f'open-{id:6} {len(x) / SR:4.2f} s  {pitch(x):4.0f} Hz  {p}')
+    elif how == 'only':
+        for id in sys.argv[2:]:
+            for lang in ('en', 'hi'): v, speed, k = CAST[lang]; p = sounds(LINES[id][lang], lang); x = dress(lower(speak(p, v, speed / k), k)); save(f'{lang}-{id}', x); print(f'{lang}-{id:7} {len(x) / SR:4.1f} s  {pitch(x):4.0f} Hz  {p}')
     else:
         for lang in sys.argv[2:] or ['en', 'hi']:
             v, speed, k = CAST[lang]

@@ -95,10 +95,12 @@ export async function extras(g, scene, root, shade) {
 }
 /** the graphics card has these pictures now, so the unpacked copy in the page's own memory can go */
 function drop(r, T) { for (const t of T) { const s = t.source, b = s?.data; if (typeof ImageBitmap === 'undefined' || !(b instanceof ImageBitmap) || r.properties.get(t).__version !== t.version) continue; s.data = { width: b.width, height: b.height, gone: true }; b.close(); } }
-/** everything the graphics card has to learn about a world, in small bites, so that the ride does not stutter */
-export async function settle(g, w, done) {
+/** everything the graphics card has to learn about a world, in small bites, so that the ride does not stutter. keep: a list that takes the last step, the unseen drawing, for a moment when the opening film stands still */
+export async function settle(g, w, done, keep) {
   const r = g.renderer, clock = [performance.now()], tock = () => clock.push(performance.now()); if (!done) { if (!/nopack/.test(location.search)) await pack(w.scene); if (g.level > 2) await thin(w.scene); } await breathe(); const T = new Set(); await bite(); w.scene.traverse((m) => { for (const k of [m.material ?? []].flat()) { for (const n in k) if (k[n]?.isTexture) T.add(k[n]); for (const n in k.uniforms ?? {}) if (k.uniforms[n].value?.isTexture) T.add(k.uniforms[n].value); } });
   tock(); await upload(r, [...T]);
   tock(); await ready(g, w.scene, done ? [false] : undefined); tock(); const L = []; w.scene.traverse((m) => { if (m.material) L.push(m); }); await upload(r, late(r, L, T)); tock();
-  await taste(g, w.scene, true, done || !lit(g, w.scene) ? [0] : [0, 1]); if (w.reflect) await taste(g, w.scene, false, [0], false, MIRROR); tock(); if (g.lean) drop(r, T); (window.__log ??= []).push(['  pack, pictures, shaders, late pictures, unseen drawing: ' + clock.slice(1).map((t, i) => Math.round(t - clock[i])).join(' '), Math.round(performance.now())]); if (!done && g.cross) g.cross.views[g.cross.here].begin();
+  if (done) await window.__lead?.rest?.();                                                     // the first drawing holds up every picture for half a second: it waits for the moment in which the opening stands still
+  const last = async () => { await taste(g, w.scene, true, done || !lit(g, w.scene) ? [0] : [0, 1]); if (w.reflect) await taste(g, w.scene, false, [0], false, MIRROR); tock(); if (g.lean) drop(r, T); (window.__log ??= []).push(['  pack, pictures, shaders, late pictures, unseen drawing: ' + clock.slice(1).map((t, i) => Math.round(t - clock[i])).join(' '), Math.round(performance.now())]); if (!done && g.cross) g.cross.views[g.cross.here].begin(); };
+  if (keep) keep.push(last); else await last();
 }

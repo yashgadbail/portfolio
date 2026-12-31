@@ -3,6 +3,8 @@
     "hi": "उस दुनिया में स्वागत है जिसमें हम रहते हैं। किनारों पर मत टिकना। वे अभी पूरे नहीं बने।" },
   "start": { "en": "This is a simulation, and the star that runs it is burning out. Six relics can save it. You have a bicycle. We'll be fine.",
     "hi": "यह एक सिमुलेशन है, और इसे चलाने वाला तारा बुझ रहा है। छह निशानियाँ इसे बचा सकती हैं। तुम्हारे पास एक साइकिल है। सब ठीक होगा।" },
+  "hello2": { "en": "There you are. Take your time. The star has about a week.", "hi": "अच्छा, तुम आ गए। आराम से। तारे के पास अभी लगभग एक हफ़्ता है।" },
+  "start2": { "en": "So. Six relics, one bicycle, one dying star. We'll be fine.", "hi": "तो। छह निशानियाँ, एक साइकिल, एक बुझता तारा। सब ठीक होगा।" },
   "valley": { "en": "I planted every sunflower here by hand. I don't have hands. It took a while.",
     "hi": "यहाँ का हर सूरजमुखी मैंने अपने हाथों से लगाया है। मेरे हाथ नहीं हैं। थोड़ा वक़्त लगा।" },
   "relic-valley": { "en": "A seed. The oldest computer there is. It runs on water, and it never asks for an update.",

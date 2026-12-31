@@ -4,7 +4,7 @@ import TALE from './tale.json';
 const KEY = 'ride-voice', HINDI = /^hi\b/i.test(navigator.language ?? '');
 /** lines that belong to a place: [line, leg of the road, from metre, to metre, seconds after he came into this world, also during a game] */
 const PLAN = [
-  ['start', 0, 0, 130, 2.6], ['valley', 0, 250, 440, 0], ['ocean', 1, 0, 1e9, 2.2], ['ocean2', 1, 330, 640, 0], ['home', 2, 0, 1e9, 2.2], ['home2', 2, 760, 1010, 0], ['holiday', 2, 960, 1160, 0], ['desert', 3, 0, 1240, 2.2], ['desert2', 3, 1300, 1540, 0], ['booth', 3, 1556, 1604, 0],
+  ['start', 0, 0, 130, 2.6], ['valley', 0, 250, 440, 0], ['ocean', 1, 0, 1e9, 2.2], ['ocean2', 1, 330, 640, 0], ['home', 2, 0, 1e9, 2.2], ['home2', 2, 760, 1010, 0], ['holiday', 2, 960, 1160, 0], ['desert', 3, 0, 1240, 2.2], ['desert2', 3, 1300, 1540, 0],
   ['jungle', 4, 0, 1e9, 2.2], ['jungle2', 4, 1880, 2120, 0], ['scrap', 5, 0, 2200, 2.2, true], ['scrap2', 5, 2360, 2560, 0], ['city', 6, 0, 1e9, 1.6], ['city2', 6, 2760, 2990, 0], ['cinema', 7, 0, 3260, 2.2], ['cinema2', 7, 3276, 3345, 0], ['after', 8, 0, 1e9, 2.6]];
 /** lines that answer something he does: the leg from which on they may be needed */
 const ANY = { idle1: 0, turn: 0, free: 0, bell: 0, jump: 0, egg: 0, good: 0, poor: 0, horses: 0, idle2: 1, half: 2, idle3: 3, five: 4, all: 6, some: 6, none: 6, win: 6, hold: 6 };

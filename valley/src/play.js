@@ -51,7 +51,7 @@ export class Play {
     return GAMES.find((q) => q.world === x.here && q.id !== this.past && (!q.part || g.surprises?.runs?.[q.world]) && q.see && s > q.at[0] - q.see && s < q.at[1]) ?? null;
   }
   update(dt) {
-    this.since += dt; const g = this.g, n = this.now; if (n) { n.t += dt; if (!this.clear) this.drop(); } this.left -= dt; this.draw(dt);
+    this.since += dt; const g = this.g, n = this.now; if (n) { n.t += dt; if (!this.clear || g.cross.here !== n.world) this.drop(); } this.left -= dt; this.draw(dt);
   }
   /** what the counter shows. Only what has changed is written */
   draw() {

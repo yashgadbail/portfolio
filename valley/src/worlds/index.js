@@ -21,10 +21,11 @@ const tiny = (g) => (g.tiny ??= new THREE.WebGLRenderTarget(32, 32, { type: THRE
 const VOID = new THREE.Group(), MIRROR = new THREE.PerspectiveCamera(); MIRROR.layers.set(1);
 /** Can the hover bike's lamp ever shine here? On a phone only two worlds are there at a time, so it does so in the ocean, in the valley next to it, and in a world he jumps to from the ocean. Everywhere else half of the shaders can be left out */
 const lit = (g, scene) => !g.lean || scene === g.scene || scene === g.ocean?.scene || g.cross?.here === 'ocean';
-export async function ready(g, scene) {
+/** lamps: which of the two to prepare for, the hover bike's lamp lit and dark; mirror: also for the picture in the water */
+export async function ready(g, scene, lamps = lit(g, scene) ? [true, false] : [false], mirror = true) {
   const all = (o, ok) => { const L = []; o.traverse((m) => { if (m.material && ok(m)) L.push(m); }); return L; }, root = g.rider.root;
-  for (const lamp of lit(g, scene) ? [true, false] : [false]) { const L = [...all(scene, () => true), ...all(root, () => true)]; await learn(g, scene, L, g.camera, lamp); await shades(g, scene, L, lamp); }
-  const seen = (m) => m.isMesh && m.layers.test(MIRROR.layers); const L = [...all(scene, seen), ...all(root, seen)]; if (!L.length) return; await learn(g, scene, L, MIRROR, false); await shades(g, scene, [...all(scene, () => true), ...all(root, () => true)], false, MIRROR);
+  for (const lamp of lamps) { const L = [...all(scene, () => true), ...all(root, () => true)]; await learn(g, scene, L, g.camera, lamp); await shades(g, scene, L, lamp); }
+  if (!mirror) return; const seen = (m) => m.isMesh && m.layers.test(MIRROR.layers); const L = [...all(scene, seen), ...all(root, seen)]; if (!L.length) return; await learn(g, scene, L, MIRROR, false); await shades(g, scene, [...all(scene, () => true), ...all(root, () => true)], false, MIRROR);
 }
 /** While he rides, no more than a few shaders are being made at once: a long queue would hold up everything else that has to pass through the graphics chip */
 const calm = async (g, most = g.lean ? 2 : 3) => { if (!/ride|title/.test(g.story?.mode)) return; const L = g.renderer.info.programs; for (let i = 0; i < 400; i++) { let n = 0; for (const p of L) if (!p.isReady()) n++; if (n <= most) return; await frame(); } };
@@ -98,6 +99,6 @@ function drop(r, T) { for (const t of T) { const s = t.source, b = s?.data; if (
 export async function settle(g, w, done) {
   const r = g.renderer, clock = [performance.now()], tock = () => clock.push(performance.now()); if (!done) { if (!/nopack/.test(location.search)) await pack(w.scene); if (g.level > 2) await thin(w.scene); } await breathe(); const T = new Set(); await bite(); w.scene.traverse((m) => { for (const k of [m.material ?? []].flat()) { for (const n in k) if (k[n]?.isTexture) T.add(k[n]); for (const n in k.uniforms ?? {}) if (k.uniforms[n].value?.isTexture) T.add(k.uniforms[n].value); } });
   tock(); await upload(r, [...T]);
-  tock(); await ready(g, w.scene); tock(); const L = []; w.scene.traverse((m) => { if (m.material) L.push(m); }); await upload(r, late(r, L, T)); tock();
+  tock(); await ready(g, w.scene, done ? [false] : undefined); tock(); const L = []; w.scene.traverse((m) => { if (m.material) L.push(m); }); await upload(r, late(r, L, T)); tock();
   await taste(g, w.scene, true, done || !lit(g, w.scene) ? [0] : [0, 1]); if (w.reflect) await taste(g, w.scene, false, [0], false, MIRROR); tock(); if (g.lean) drop(r, T); (window.__log ??= []).push(['  pack, pictures, shaders, late pictures, unseen drawing: ' + clock.slice(1).map((t, i) => Math.round(t - clock[i])).join(' '), Math.round(performance.now())]); if (!done && g.cross) g.cross.views[g.cross.here].begin();
 }

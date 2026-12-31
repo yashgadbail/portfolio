@@ -2,3 +2,10 @@
 AddType video/webm .webm
 AddType model/gltf-binary .glb
 AddType application/wasm .wasm
+
+# Files whose name carries a fingerprint never change. Everything else may be kept for an hour: a page that starts again, on a phone short of memory for example, then has it all at hand, and a new version still arrives soon. Private: only the visitor keeps them, never the servers in between, which could mix old files with a new page
+<IfModule mod_headers.c>
+  <FilesMatch "\.(glb|webp|ktx2|hdr|bin|webm|mp4|mp3|wasm|woff2|jpg|png)$">
+    Header set Cache-Control "private, max-age=3600"
+  </FilesMatch>
+</IfModule>

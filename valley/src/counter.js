@@ -9,7 +9,7 @@ import { out } from './cards.js';
 const KEY = 'ride-ticket', REACH = [13, 7], el = (t, c, h = '') => { const e = document.createElement(t); e.className = c; e.innerHTML = h; return e; };
 const VOICES = [['en', 'English', 'en'], ['hi', 'हिन्दी', 'hi'], ['off', 'Written only', 'en']], NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 /** where the booths stand: [world, metre, metres to the right] */
-export const BOOTHS = { desert: [1610, 4.3], cinema: [3410, -4.5] };
+export const BOOTHS = { cinema: [3410, -4.5] };
 export class Counter {
   constructor(g) {
     this.g = g; const S = g.story, s = (this.sheet = S.sheet_('Tickets', `<div class="admit"><div class="body"><p class="for">Admit one</p><p class="show">The last show</p><div class="won" role="img">${REELS.map((w) => ICON[w]).join('')}</div></div><div class="stub"><b>Free</b><span class="date"></span></div></div>

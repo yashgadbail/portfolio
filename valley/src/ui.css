@@ -53,8 +53,8 @@ html, body { overscroll-behavior: none; }
 @media (max-height: 500px) { #ui { --row: 54px; --b: max(12px, env(safe-area-inset-bottom)); } .title h1 { font-size: 24vh; } .title { bottom: max(14px, env(safe-area-inset-bottom)); } .title p { margin-top: 8px; font-size: 16px; } .go { margin-top: 8px; } #ui .go button { font-size: 18px; padding: 10px 20px; } #ui .go button.plain { font-size: 17px; padding: 10px 8px; } }
 
 /* ---- the last scene */
-.cinema-go { position: absolute; left: var(--l); bottom: calc(var(--b) + 4px); margin: 0; opacity: 0; transition: opacity .7s; } .cinema-go.on { opacity: 1; }
-.tall .cinema-go { flex-direction: column; align-items: flex-start; gap: 2px; } #ui.tall .cinema-go button { font-size: 18px; padding: 12px 18px; } #ui.tall .cinema-go button.plain { font-size: 17px; padding: 10px 2px; }
+.cinema-go { position: absolute; left: var(--l); bottom: calc(var(--b) + 4px); margin: 0; opacity: 0; transition: opacity .7s; } .cinema-go.on { opacity: 1; } .cinema-go p { flex: 0 0 100%; margin: 0; font-size: 18px; line-height: 1.3; font-weight: 560; color: var(--light); text-shadow: var(--shade); }
+.tall .cinema-go { flex-direction: column; align-items: flex-start; gap: 2px; } .tall .cinema-go p { flex: none; font-size: 17px; margin-bottom: 8px; max-width: 30ch; } #ui.tall .cinema-go button { font-size: 18px; padding: 12px 18px; } #ui.tall .cinema-go button.plain { font-size: 17px; padding: 10px 2px; }
 
 /* ---- panels */
 #ui::after { content: ''; position: absolute; inset: 0; background: rgb(5 11 8 / .42); opacity: 0; transition: opacity .3s; } #ui.busy::after { opacity: 1; }

@@ -8,3 +8,6 @@
 body:has(#ui.film) #finder { opacity: 0 !important; }
 /* the bars go first, then the words come back */
 #ui.after :is(.ticket, .line, .quest, .low) { opacity: 0 !important; }
+/* in the ending the caretaker talks, so his words stay */
+#ui.film.star :is(.line, .low), #ui.tall.film.star .left { opacity: 1 !important; visibility: visible !important; } #ui.film.star .act { opacity: 0 !important; visibility: hidden !important; }
+#ui.film.star:not(.tall) .line { bottom: calc(clamp(7vh, calc((100vh - 100vw / 2.39) / 2), 11.5vh) + 14px - var(--b)) !important; max-width: min(90vw, 40em) !important; }

@@ -3,7 +3,7 @@ import './map.css';
 import { STOPS } from './stops.js';
 import { WAY } from './crossing.js';
 import { cards } from './content.js';
-import { REEL } from './icons.js';
+import { ICON } from './icons.js'; import { named } from './relics.js'; import { GAMES } from './play.js';
 const REELS = ['valley', 'ocean', 'desert', 'jungle', 'scrap', 'city'];
 const f = (n) => +n.toFixed(1), rnd = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** a row of hills from left to right, closed at the bottom of a 360 x 120 picture */
@@ -25,11 +25,13 @@ const ART = {
 /** the stretches of the way, with the stops that lie in them */
 const LEGS = WAY.map(([world, from, to], i) => { const n = WAY.slice(0, i).filter((w) => w[0] === world).length; return { world, from, to, art: ART[world === 'valley' ? `valley${n}` : world], stops: STOPS.filter((s) => s.world === world && s.s >= from && s.s < to).sort((a, b) => a.s - b.s) }; }).filter((l) => l.stops.length);
 for (const c of cards) { const l = LEGS.find((q) => q.world === c.at[0] && c.at[1] >= q.from && c.at[1] < q.to); if (l) { const s = [...l.stops].reverse().find((q) => q.s <= c.at[1] + 12) ?? l.stops[0]; (s.cards ??= []).push(c); } }
+/** the games stand at the last stop before them */
+for (const q of GAMES) { const l = LEGS.find((o) => o.world === q.world && q.at[0] >= o.from && q.at[0] < o.to); if (l) ([...l.stops].reverse().find((o) => o.s <= q.at[0]) ?? l.stops[0]).game = q; }
 
 export class Journey {
   constructor(story) {
     this.story = story; const el = (this.el = document.createElement('div')); el.className = 'strip';
-    el.innerHTML = `<ol>${LEGS.map((l, i) => `<li class="frame w-${l.world}" data-leg="${i}"><svg class="scene" viewBox="0 0 360 120" aria-hidden="true">${l.art()}</svg><ul>${l.stops.map((s) => `<li><button type="button" data-stop="${s.id}"><span class="spot">${s.world0 && REELS.includes(s.world) ? REEL : '<i></i>'}</span><span class="name">${s.name}</span><span class="note"></span></button></li>`).join('')}</ul></li>`).join('')}</ol><svg class="road" aria-hidden="true"><path class="edge"/><path class="way"/><path class="mid"/></svg><div class="me" aria-hidden="true"></div>`;
+    el.innerHTML = `<ol>${LEGS.map((l, i) => `<li class="frame w-${l.world}" data-leg="${i}"><svg class="scene" viewBox="0 0 360 120" aria-hidden="true">${l.art()}</svg><ul>${l.stops.map((s) => `<li><button type="button" data-stop="${s.id}"><span class="spot">${s.world0 && REELS.includes(s.world) ? ICON[s.world] : '<i></i>'}</span><span class="name">${s.name}</span><span class="note"></span></button></li>`).join('')}</ul></li>`).join('')}</ol><svg class="road" aria-hidden="true"><path class="edge"/><path class="way"/><path class="mid"/></svg><div class="me" aria-hidden="true"></div>`;
     this.all = [...el.querySelectorAll('button')]; this.stop = new Map(this.all.map((b) => [b, STOPS.find((s) => s.id === b.dataset.stop)]));
     el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) story.travel(this.stop.get(b).id); });
     el.addEventListener('keydown', (e) => { const d = { ArrowDown: 1, ArrowUp: -1, Home: -99, End: 99 }[e.key]; if (!d) return; const L = this.all.filter((b) => !b.disabled), i = L.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); L[Math.max(0, Math.min(L.length - 1, i + d))].focus(); });
@@ -37,15 +39,16 @@ export class Journey {
   }
   /** which stop he passed last */
   get now() { const g = this.story.g, w = g.cross?.here ?? 'valley', s = g.rider?.s ?? 0, leg = LEGS.find((l) => l.world === w && s >= l.from && s < l.to) ?? LEGS.find((l) => l.world === w) ?? LEGS[0]; return { leg, s, stop: [...leg.stops].reverse().find((q) => q.s <= s + 1) ?? leg.stops[0] }; }
-  /** the words, the reels and what can be chosen: also while more worlds arrive */
+  /** the words, the relics and what can be chosen: also while more worlds arrive */
   refresh() {
     const { g, seen } = this.story, won = g.quest?.won ?? new Set(), here = this.now;
     for (const [b, s] of this.stop) {
       const ready = !!g.cross?.views?.[s.world] || !!g.lean && !!window.__ready && !g.failed?.[s.world], has = s.world0 && REELS.includes(s.world), left = (s.cards ?? []).filter((c) => !seen.has(c)), note = [];
-      if (!ready) note.push('Still loading'); else { if (has) note.push(won.has(s.world) ? 'Reel won' : 'Reel not won yet'); if (left.length) note.push(`Not seen yet: ${left.map((c) => c.name).join(', ')}`); else if (s.cards?.length && !has) note.push('Seen'); }
+      if (!ready) note.push('Still loading'); else { if (has) note.push(`${named(s.world, 'a').replace(/^./, (c) => c.toUpperCase())}: ${won.has(s.world) ? 'found' : 'not found yet'}`); if (left.length) note.push(`Not seen yet: ${left.map((c) => c.name).join(', ')}`); else if (s.cards?.length && !has) note.push('Seen'); }
+      if (ready && s.game) { const b = g.play?.best[s.game.id]; note.push(`Game: ${s.game.name}, ${b === undefined ? 'not played yet' : `best ${Number.isInteger(b) ? b : b.toFixed(1)} ${s.game.unit}`}`); }
       const t = note.join('. '); if (b.lastChild.textContent !== t) b.lastChild.textContent = t; b.disabled = !ready; b.classList.toggle('won', won.has(s.world)); if (here.stop === s) b.setAttribute('aria-current', 'location'); else b.removeAttribute('aria-current');
     }
-    const n = REELS.filter((w) => won.has(w)).length; return n === 6 ? 'All six reels are back. Choose a place to ride there again.' : `${n} of 6 reels won. Choose a place and you ride on from there.`;
+    const n = REELS.filter((w) => won.has(w)).length; return n === 6 ? 'All six relics are found. Choose a place to ride there again.' : `${n} of 6 relics found. Choose a place and you ride on from there.`;
   }
   /** the road through all frames, and him on it */
   draw() {

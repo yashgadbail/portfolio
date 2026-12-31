@@ -15,17 +15,16 @@ export async function build(S, w) {
 }
 /** Whoever takes a wave fast enough leaves it. The longest jump counts */
 function jumps(S, w) {
-  const g = S.g, wave = w.swell, small = g.lean > 1 || g.level > 1, spray = new Splash(w, null, small, { force: 0.95, wide: 0.22, tyres: 2, skin: false, feet: false, mist: 0.8, n: small ? 260 : 1100 }); let on = false, best = 0, quiet = 0, wet = 0, told = false;
+  const g = S.g, wave = w.swell, small = g.lean > 1 || g.level > 1, spray = new Splash(w, null, small, { force: 0.95, wide: 0.22, tyres: 2, skin: false, feet: false, mist: 0.8, n: small ? 260 : 1100 }); let on = false, best = 0, quiet = 0, wet = 0;
   Object.assign(spray.u, { uHa: { value: new THREE.Color(0.20, 0.27, 0.36) }, uHb: { value: new THREE.Color(0.020, 0.032, 0.052) }, uHs: { value: new THREE.Color(0.44, 0.28, 0.17) }, uHd: { value: new THREE.Vector4(0, 0.02, 3, 0) } }); spray.u.uTailC.value.set(0.03, 0.10, 0.20);
-  wave.jumped = (r) => { wet = Math.max(wet, 0.30); quiet = 0; if (!on && g.play?.start({ id: 'jump', name: 'Longest jump', unit: 'm' })) { on = true; best = 0; } };
+  wave.jumped = (r) => { wet = Math.max(wet, 0.30); quiet = 0; if (!on && g.play?.start({ id: 'jump' })) { on = true; best = 0; } };
   wave.landed = (far, sec, r) => { wet = clamp(0.45 + sec * 0.55); quiet = 0; if (far > best) best = far; const P = r.root.position; g.sound?.cue?.('splash', { x: P.x, y: P.y, z: P.z, gain: 0.5 + 0.7 * wet, deep: true }); };
   return {
-    begin() { spray.begin(); on = false; wet = 0; told = false; },
+    begin() { spray.begin(); on = false; wet = 0; },
     update(dt, t, r) {
       const P = r.root.position, c = Math.cos(r.heading), k = Math.sin(r.heading), fly = r.fly > 0, h = r.gy + 0.02; wet = Math.max(0, wet - dt * (fly ? 6 : 1.7)); spray.u.uTailP.value.set(P.x, P.y + 0.3, P.z);
       for (const i of [0, 1]) { const o = i ? 0.24 : -0.24; spray.wheel(i, P.x + c * o + k * 0.3, h, P.z - k * o + c * 0.3, r.heading, Math.max(6, r.v), 0, true, fly ? 0 : wet * (i ? 0.62 : 1)); } spray.update(dt, t, r);
-      if (!told && !on && !r.free && r.dir > 0 && r.s > ZONE[0] - 14 && r.s < ZONE[1] && !g.cross.now && !g.director?.now) { told = true; if (r.v < 12.6) S.say('Take a wave fast enough and it lets you fly.', 5); }
-      if (!on) return; quiet += dt; if (g.play.now?.id !== 'jump') { on = false; return; } if (best) g.play.score(best); if (best && !fly && (quiet > 7 || r.s > ZONE[3] || r.s < ZONE[0] - 6)) { on = false; g.play.end(best); }
+      if (!on) return; quiet += dt; if (g.play.now?.id !== 'jump') { on = false; return; } g.play.hint(null, best ? `Your longest is ${best.toFixed(1)} m. The next wave comes` : 'You are flying'); if (best) g.play.score(best); if (best && !fly && (quiet > 7 || r.s > ZONE[3] || r.s < ZONE[0] - 6)) { on = false; g.play.end(best); }
     },
   };
 }

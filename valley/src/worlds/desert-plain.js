@@ -78,12 +78,11 @@ export function field(w, wing, metal) {
 // ---------- the jump: nothing but the shape of the sand and his speed. Where the ground falls away faster than he does, he flies
 export function jumps(w) {
   const h = (x, z) => w.h(x, z), dust = (r, k) => { const H = r.heading, sx = Math.cos(H), sz = -Math.sin(H), P = r.root.position, j = () => Math.random() - 0.5; for (let i = 0; i < 16; i++) { const e = i % 2 ? 1 : -1, b = i % 4 < 2 ? 1.1 : -1.15; w.dust.emit(P.x + sx * e * 0.85 + Math.sin(H) * b + j() * 0.3, r.up + 0.08, P.z + sz * e * 0.85 + Math.cos(H) * b + j() * 0.3, sx * e * (1.2 + 1.6 * Math.random()) * k - Math.sin(H) * r.v * 0.12, (0.5 + 0.9 * Math.random()) * k, sz * e * (1.2 + 1.6 * Math.random()) * k - Math.cos(H) * r.v * 0.12, 1.2 + Math.random() * 0.9); } };
-  const GAME = { id: 'dune', name: 'Dune jump', unit: 'm' }; let air = null, best = 0, since = 0, on = false, sag = 0, sink = 0, late = 0, wait = 0, told = false;
+  const GAME = { id: 'dune' }; let air = null, best = 0, since = 0, on = false, sag = 0, sink = 0, late = 0, wait = 0;
   const wheels = (r) => { for (const o of r.rides.buggy?.wheels ?? []) o.o.position.y = o.r - sag + sink; }, over = (last) => { if (on && w.g.play?.now?.id === 'dune') { if (best >= 3) { late = best; wait = last ? 1.3 : 0; } w.g.play.drop(); } on = false; best = 0; };          // after the last dune the film scene may begin: then he is told his result when it is over
   return (dt, r) => {          // w.flying: no dust from wheels that do not touch the ground
     const g = w.g; w.flying = false; if (g.director?.now || g.cross.now || g.cross.cut || r.ride?.name !== 'buggy') { if (sag || sink) { sag = sink = 0; wheels(r); } air = null; on = false; best = 0; if (g.cross.now) late = 0; return; }
-    if (r.s < 1040) told = false; else if (!told && r.s < 1118 && g.story.mode === 'ride' && !g.play?.now && !g.teller?.now && r.dir > 0) { told = true; g.quest?.show('Dunes ahead. The faster you are, the further you fly.', 5); }
-    if (late && (wait -= dt) <= 0 && g.play && !g.play.now && g.story.mode === 'ride') { g.play.now = { ...GAME, t: 0, value: late }; g.play.end(late); late = 0; }
+    if (late && (wait -= dt) <= 0 && g.play && !g.play.now && g.story.mode === 'ride') { g.play.result('dune', late); late = 0; }
     const fx = -Math.sin(r.heading), fz = -Math.cos(r.heading), P = r.root.position, here = r.s > 1050 && r.s < 1215 && Math.abs(r.side) < 40, slope = (d = 0) => (h(P.x + fx * (d + 0.4), P.z + fz * (d + 0.4)) - h(P.x + fx * (d - 0.4), P.z + fz * (d - 0.4))) / 0.8;
     if (!air) {
       if (here && r.v > 6) r.pitch = lerp(r.pitch, Math.atan(slope()), 1 - Math.exp(-22 * dt));          // at this speed he has to follow the crest at once, or the wheels would leave the sand
@@ -93,6 +92,6 @@ export function jumps(w) {
     }
     if (air) { air.t += dt; air.vy -= G * dt; air.y += air.vy * dt; const a = slope(); air.rel = air.vy - a * r.v; r.fly = Math.max(air.y - r.up, air.t < 0.22 ? 0.004 : 1e-4); r.vy = air.t < 0.22 ? Math.max(air.rel, 0.2) : air.rel; }
     w.flying = !!air; sag = lerp(sag, air ? 0.12 : 0, 1 - Math.exp(-(air ? 9 : 16) * dt)); sink *= Math.exp(-6 * dt); if (sag > 1e-4 || sink > 1e-4) wheels(r);
-    if (on) { since += dt; { const l = Math.max(best, air ? Math.hypot(P.x - air.x, P.z - air.z) : 0); if (l > 1) g.play.score(l); } const last = r.s > 1180 && !air; if (since > 5 || last || r.v < 3) over(last); }
+    if (on) { since += dt; { const l = Math.max(best, air ? Math.hypot(P.x - air.x, P.z - air.z) : 0); if (l > 1) g.play.score(l); g.play.hint(null, air ? 'You are flying' : best >= 1 ? `Your longest is ${best.toFixed(1)} m. On to the next crest` : ''); } const last = r.s > 1180 && !air; if (since > 5 || last || r.v < 3) over(last); }
   };
 }

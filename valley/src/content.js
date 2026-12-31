@@ -104,7 +104,7 @@ export const credits = [
   ['Scrapyard II.', '\u041e\u0440\u0440\u043d\u0434\u043f \u042f\u0422G (orphanrtg)', 'https://sketchfab.com/3d-models/scrapyard-ii-62a2fe42b6a748e38966c9169a1aefd3', 'CC BY 4.0'],
   ['Future Car', '3DHaupt', 'https://sketchfab.com/3d-models/future-car-hliAt7xc6YU2XjXh5G4lzmQwFmR', 'CC BY 4.0'],
   ['Old Arcade Cabinets', 'Hrvoje Wächter', 'https://sketchfab.com/3d-models/old-arcade-cabinets-fc863ca4e3f94b4c8729f091e36238cf', 'CC BY 4.0'],
-  ['Eumig Film Projector, and the film reels made from it', 'AleixoAlonso', 'https://sketchfab.com/3d-models/eumig-film-projector-151d8ee40b244a9b9666822ddeb08557', 'CC BY 4.0'],
+  ['Eumig Film Projector', 'AleixoAlonso', 'https://sketchfab.com/3d-models/eumig-film-projector-151d8ee40b244a9b9666822ddeb08557', 'CC BY 4.0'],
   ['The Milky Way panorama', 'ESO/S. Brunier', 'https://www.eso.org/public/images/eso0932a/', 'CC BY 4.0'],
   ['Moon', 'NASA\'s Scientific Visualization Studio', 'https://svs.gsfc.nasa.gov/4720', 'public domain'],
   ['Satellite pictures: Sentinel-2 cloudless', 'EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016 & 2017)', 'https://cloudless.eox.at', 'CC BY 4.0'],

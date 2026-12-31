@@ -1,8 +1,9 @@
-// What runs on the big screen: leader, the pictures of the ride, and the end credits. Drawn letter by letter here, projected with the small faults of real film.
+// What runs on the big screen: leader, a chapter for every relic with the pictures of the ride, the star, and the end credits. Drawn letter by letter here, projected with the small faults of real film.
 import * as THREE from 'three';
 import { paint } from '../look.js';
 import { me, projects, credits } from '../content.js';
 import { clamp, lerp, smooth, rng } from '../noise.js';
+import { named } from '../relics.js';
 
 export const W = 1280, H = 768;                                          // the screen is ten metres by six
 const REELS = [['valley', 'Sunflower valley', 'Agro 3D'], ['ocean', 'Ocean planet', 'Numerical'], ['desert', 'Red desert', 'Gemini'], ['jungle', 'Dinosaur jungle', 'Object Tracking'], ['scrap', 'Robot scrapyard', 'Swarm'], ['city', 'Rainy city', 'Aadmi']];
@@ -18,10 +19,10 @@ export class Film {
   /** g: game; geo: the plane it is projected on */
   constructor(g) {
     this.g = g; this.calm = !!g.story?.calm; this.words = sheet(W, H); this.tW = this.map(this.words); this.roll = this.draw(); this.tR = this.map(this.roll); this.none = this.map(sheet(4, 4)); this.photos = [];
-    this.u = { tPic: { value: this.none }, tWords: { value: this.tW }, uMode: { value: 0 }, uRoll: { value: new THREE.Vector2(-H, this.roll.height) }, uSweep: { value: 0 }, uZoom: { value: new THREE.Vector4(1, 1, 0, 0) }, uWeave: { value: new THREE.Vector2() }, uLamp: { value: 0 }, uFade: { value: 1 }, uShade: { value: 0 }, uFrame: { value: 0 }, uCloth: { value: new THREE.Color(0.2, 0.2, 0.25) } };
+    this.u = { tPic: { value: this.none }, tWords: { value: this.tW }, uMode: { value: 0 }, uRoll: { value: new THREE.Vector2(-H, this.roll.height) }, uSweep: { value: 0 }, uZoom: { value: new THREE.Vector4(1, 1, 0, 0) }, uWeave: { value: new THREE.Vector2() }, uLamp: { value: 0 }, uFade: { value: 1 }, uShade: { value: 0 }, uFrame: { value: 0 }, uCloth: { value: new THREE.Color(0.2, 0.2, 0.25) }, uStar: { value: 0 } };
     // uMode: 0 nothing in the gate, 1 leader, 2 picture and words, 3 rolling credits
     this.mat = paint(new THREE.MeshBasicMaterial({ color: 0xffffff }), { key: 'cinfilm', uniforms: this.u, vertexPars: 'varying vec2 vF;', transform: 'vF = uv;',
-      fragPars: /* glsl */`varying vec2 vF; uniform sampler2D tPic, tWords; uniform float uMode, uSweep, uLamp, uFade, uShade, uFrame; uniform vec2 uRoll, uWeave; uniform vec4 uZoom; uniform vec3 uCloth;
+      fragPars: /* glsl */`varying vec2 vF; uniform sampler2D tPic, tWords; uniform float uMode, uSweep, uLamp, uFade, uShade, uFrame, uStar; uniform vec2 uRoll, uWeave; uniform vec4 uZoom; uniform vec3 uCloth;
         float hf(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }`,
       color: /* glsl */`{ vec2 q = (vF-0.5)/vec2(0.972,0.966)+0.5, gate = q; q += uWeave; vec2 e = smoothstep(vec2(-0.002), vec2(0.0045), gate)*smoothstep(vec2(-0.002), vec2(0.0045), 1.0-gate); float open = e.x*e.y;      // the soft edge of the gate
         vec2 c2 = gate-0.5; float r2 = dot(c2, c2);
@@ -31,29 +32,34 @@ export class Film {
         else if (uMode > 1.5) { vec3 b = uMode > 2.5 ? vec3(0.0) : pic; float low = smoothstep(0.62, 0.0, q.y); b *= mix(1.0, 1.0-0.80*low, uShade); film = mix(b, vec3(1.0,0.965,0.90), ink); }
         film = film*uFade*vec3(1.0,0.955,0.87)+vec3(0.0150,0.0105,0.0075)*step(0.5,uMode);                        // black film still lets a little lamp light through
         film *= 1.0-1.05*r2; float gr = hf(floor(gate*vec2(640.0,384.0))+fract(uFrame*0.371)*97.0)-0.5; film *= 1.0+gr*0.13;
+        film = mix(film, vec3(9.0,8.6,8.0), uStar*uStar);                                                              // the star itself: nothing but light
         diffuseColor.rgb = uCloth*(0.94+0.06*sin(vF.y*3.0)) + film*open*uLamp*1.25; }` });
     this.reset();
   }
   map(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
-  reset() { this.t = -1; this.i = -1; this.on = false; this.lum = 0; this.light = new THREE.Color(0, 0, 0); this.u.uMode.value = 0; this.u.uLamp.value = 0; this.u.tPic.value = this.none; this.show = []; this.over = false; this.ending = false; this.waits = false; }
+  reset() { this.t = -1; this.i = -1; this.on = false; this.lum = 0; this.light = new THREE.Color(0, 0, 0); this.u.uMode.value = 0; this.u.uLamp.value = 0; this.u.tPic.value = this.none; this.show = []; this.over = false; this.ending = false; this.waits = false; this.u.uStar.value = 0; }
   /** how bright the picture is that stands on the cloth before the show, 0..1 */
   idle = 0;
   /** the reel is put together at the moment it starts, from what this visitor brought along */
   start() {
     const q = this.g.quest, won = q?.won instanceof Set ? q.won : null, shots = (q?.photos ?? []).filter((p) => p?.canvas?.width), S = [], add = (kind, last, o = {}) => S.push({ kind, last, ...o }); this.free();
     add('dark', 1.6); for (const n of [5, 4, 3, 2]) add('count', 1, { n }); add('dark', 0.9);
-    add('title', 3.4, { big: 'Six reels, one ride', small: won ? `${num[won.size] ?? won.size} of six reels found`.replace(/^./, (c) => c.toUpperCase()) : 'All the films at once' });
-    let left = 12; for (const [i, [w, name, key]] of REELS.entries()) { const p = projects.find((k) => k.name.includes(key)), mine = shots.filter((k) => k.world === w).slice(0, 3), o = { big: name, small: p?.name ?? '', reel: `Reel ${i + 1}${won && !won.has(w) ? ', still out there' : ''}` }; add('title', mine.length ? 3.6 : 2.7, { ...o, shot: mine[0] }); for (const m of mine.slice(1)) if (left-- > 0) add('photo', 3.0, { shot: m }); }
-    for (const m of shots.filter((k) => !REELS.some((r) => r[0] === k.world)).slice(0, 4)) add('photo', 3.0, { shot: m }); add('dark', 1.2);
+    add('title', 3.4, { big: 'The last star', small: won ? (won.size === 6 ? 'All six relics are here' : `${num[won.size] ?? won.size} of six relics found`.replace(/^./, (c) => c.toUpperCase())) : 'All the worlds at once' });
+    let left = 12; for (const [i, [w, name, key]] of REELS.entries()) { const p = projects.find((k) => k.name.includes(key)), mine = shots.filter((k) => k.world === w).slice(0, 3), o = { big: name, small: p?.name ?? '', world: w, reel: `Relic ${i + 1}, ${named(w)}${won && !won.has(w) ? ', still out there' : ''}` }; add('title', mine.length ? 3.6 : 2.7, { ...o, shot: mine[0] }); for (const m of mine.slice(1)) if (left-- > 0) add('photo', 3.0, { shot: m, world: w }); }
+    for (const m of shots.filter((k) => !REELS.some((r) => r[0] === k.world)).slice(0, 4)) add('photo', 3.0, { shot: m }); add('dark', 1.0); add('star', 1e6);
     add('roll', (this.roll.height + H * 0.62) / 104); add('end', 1e9); let t = 0; for (const s of S) { s.at = t; t += s.last; } this.show = S; this.t = 0; this.i = -1; this.on = true;
   }
   get kind() { return this.show[this.i]?.kind; }
+  /** the world whose chapter is on the screen */
+  get chapter() { return this.on ? this.show[this.i]?.world : undefined; }
+  /** the star has been seen: on with the credits */
+  next() { const s = this.show[this.i + 1]; if (s) this.t = s.at; this.u.uStar.value = 0; }
   free() { for (const t of this.photos) t.dispose(); this.photos = []; this.u.tPic.value = this.none; }
   picture(shot) { const t = this.map(shot.canvas); this.photos.push(t); this.u.tPic.value = t; const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.canvas.width = x.canvas.height = 4; let c = [0.3, 0.3, 0.3]; try { x.drawImage(shot.canvas, 0, 0, 4, 4); const d = x.getImageData(0, 0, 4, 4).data; c = [0, 1, 2].map((k) => { let s = 0; for (let i = k; i < 64; i += 4) s += (d[i] / 255) ** 2.2; return s / 16; }); } catch { /* a picture from elsewhere cannot be read */ } this.tone = c; const a = shot.canvas.width / shot.canvas.height / (W / H); this.crop = a > 1 ? [1 / a, 1] : [1, a]; }
   cut(s) {
     const x = this.words.getContext('2d'), u = this.u; x.clearRect(0, 0, W, H); u.uShade.value = 0; this.tone = [0.012, 0.010, 0.008]; u.uFade.value = 1; u.tWords.value = this.tW;
     if (s.kind === 'wait') { u.uMode.value = 1; u.uSweep.value = 0; this.tone = [0.36, 0.34, 0.31]; type(x, 'The last show', W / 2, H / 2 + 50, { size: 236, weight: 640, stretch: NARROW, align: 'center', max: W - 200, track: -1 }); type(x, 'Starts when you get here', W / 2, H / 2 + 148, { size: 56, weight: 520, align: 'center' }); }
-    if (s.kind === 'dark') { u.uMode.value = 2; u.tPic.value = this.none; }
+    if (s.kind === 'dark' || s.kind === 'star') { u.uMode.value = 2; u.tPic.value = this.none; }
     if (s.kind === 'count') { u.uMode.value = 1; this.tone = [0.36, 0.34, 0.31]; x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke(); x.lineWidth = 8; for (const r of [292, 258]) { x.beginPath(); x.arc(W / 2, H / 2, r, 0, 7); x.stroke(); } x.textBaseline = 'middle'; x.save(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(W / 2, H / 2, 150, 0, 7); x.fill(); x.restore(); type(x, String(s.n), W / 2, H / 2 + 22, { size: 400, weight: 640, stretch: NARROW, align: 'center' }); x.textBaseline = 'alphabetic'; }
     if (s.shot) { this.picture(s.shot); u.uMode.value = 2; } else if (s.kind === 'title') { u.uMode.value = 2; u.tPic.value = this.none; }
     if (s.kind === 'title') { const y = H - 92; u.uShade.value = s.shot ? 1 : 0; const sz = 172; if (s.reel) type(x, s.reel, 78, y - (s.small ? 68 : 0) - sz * 0.86, { size: 34, weight: 560 }); type(x, s.big, 72, y - (s.small ? 62 : 0), { size: sz, weight: 640, stretch: NARROW, max: W - 150, track: -1 }); if (s.small) type(x, s.small, 78, y, { size: 38, weight: 460, max: W - 160 }); }

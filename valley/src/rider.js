@@ -56,7 +56,7 @@ const SUIT = {
 export class Rider {
   constructor(scene, M) {
     this.root = new THREE.Group(); this.lean = new THREE.Group(); this.root.add(this.lean); scene.add(this.root);
-    const r = M.roadster; this.rides = {}; const R0 = (this.rides.cycle = new Ride('cycle', null, this.lean)); dress(r, { photo: true, key: 'ridecycle', vertexPars: 'varying vec3 vRest;', transform: 'vRest = position*1.0;', uniforms: { uGone: R0.gone, uNew: R0.fresh }, fragPars: GONE_, color: EAT_, glow: HEM_ }); r.traverse((x) => { if (x.isMesh) x.layers.enable(1); }); const get = (n) => r.getObjectByName(n);
+    const r = M.roadster; this.rides = {}; const twin = r.clone(true); this.spare = () => { const o = twin.clone(true); o.traverse((x) => { if (x.isMesh) x.material = r.getObjectByName(x.name)?.material ?? this.cycle.getObjectByName(x.name)?.material ?? x.material; }); return o; }; const R0 = (this.rides.cycle = new Ride('cycle', null, this.lean)); dress(r, { photo: true, key: 'ridecycle', vertexPars: 'varying vec3 vRest;', transform: 'vRest = position*1.0;', uniforms: { uGone: R0.gone, uNew: R0.fresh }, fragPars: GONE_, color: EAT_, glow: HEM_ }); r.traverse((x) => { if (x.isMesh) x.layers.enable(1); }); const get = (n) => r.getObjectByName(n);
     this.bike = new THREE.Group(); this.lean.add(this.bike); this.cycle = new THREE.Group(); this.bike.add(this.cycle); this.bike.rotation.y = Math.PI;     // the models look along +z, we ride along -z
     this.fork = new THREE.Group(); const axis = new THREE.Vector3().subVectors(HT1, HT0).normalize(); this.fork.position.copy(HT0); this.fork.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis); this.cycle.add(this.fork); this.steer = new THREE.Group(); this.fork.add(this.steer);
     const pedals = r.children.filter((c) => c.name.startsWith('pedal')), bar = get('steer'), front = get('wheelF'); this.cycle.add(get('frame'), get('wheelR'), get('crank'), ...pedals, bar, front); this.root.updateMatrixWorld(true);
@@ -64,7 +64,7 @@ export class Rider {
     this.wr = this.bike.getObjectByName('wheelR'); this.wf = this.bike.getObjectByName('wheelF'); this.crank = this.bike.getObjectByName('crank'); this.pedals = pedals.sort((a, b) => b.position.x - a.position.x); this.crank.position.copy(BB);
     this.crank0 = this.crank.quaternion.clone();
     R0.g = this.cycle; R0.update = () => { this.cycle.visible = R0.gone.value < 0.999; }; this.ride = R0; this.next = null; this.k = 0; this.acc = 0; this.hiker = new Body(this.bike, M.hiker, HIKER); this.suit = new Body(this.bike, M.astronaut, SUIT); this.bodies = [this.hiker, this.suit]; this.morph = 0;
-    this.contact = new Contact(this.root);
+    this.contact = new Contact(this.root); this.actor = null;      // somebody else who places him for a while: on the bench of the cinema
     for (const B of this.bodies) for (const w of B.wrist) w.at = this.steer.worldToLocal(this.bike.localToWorld(w.p.clone()));
     this.s = 0; this.side = 0.55; this.v = 0; this.turn = 0; this.phase = 0; this.leanA = 0; this.steerA = 0; this.stand = 0; this.p = new THREE.Vector3(); this.t = 0; this.look = 0; this.bump = 0; this.tuck = 0; this.coast = 0; this.wet = 0; this.y0 = 0; this.wide = 2.9; this.hop = 0; this.up = 0; this.gy = 0; this.curve = 0; this.grade = 0; this.off = 0; this.fly = 0; this.vy = 0; this.flown = 0; this.thud = 0; this.landed = null;
     // where he is headed: along the line forwards (1) or back (-1), or anywhere he likes (free)
@@ -141,9 +141,11 @@ export class Rider {
     this.ride.update(dt, this, curve); this.next?.update(dt, this, curve); const roll = this.v * dt / WHEEL; this.wr.rotation.x += roll; this.wf.rotation.x += roll;
     if (pedal) this.phase += Math.max(this.v, 0.8) * dt / WHEEL / 2.55; const rock = Math.sin(this.phase) * 0.10 * this.stand; this.tip = damp(this.tip ?? 0, this.fly > 0 ? Math.max(-0.22, Math.min(0.26, this.vy * 0.045)) : 0, 7, dt); this.lean.rotation.set(this.pitch + this.tip + (act?.pitch ?? 0), act?.yaw ?? 0, this.leanA + rock * (this.ride.o.pose ? 0 : 1) + (act?.roll ?? 0), 'YXZ');
     { const on = this.next && this.k > 0.5 ? this.next : this.ride; this.contact.update(on, this.next ? Math.abs(this.k * 2 - 1) : 1, air, this.pitch); }
-    this.steer.rotation.y = clamp(curve * 1.1 * 0.9 - this.steerA * 0.10 - rock * 0.8 + (this.v < 2 ? Math.sin(t * 2.1) * 0.05 * smooth(2, 0.3, this.v) : 0), -0.6, 0.6);
-    this.pose(dt, t, curve); this.boot = clamp(this.boot + (this.rest && this.v < 0.05 && !this.next && this.ride.name === 'cycle' ? dt / 0.5 : -dt / 0.35)); if (this.boot > 0) stand(this, smooth(0, 1, this.boot), t);
+    this.steer.rotation.y = clamp(curve * 1.1 * 0.9 - this.steerA * 0.10 - rock * 0.8 + (this.v < 2 && !this.actor ? Math.sin(t * 2.1) * 0.05 * smooth(2, 0.3, this.v) : 0), -0.6, 0.6);
+    this.lean0 = this.lean.rotation.z; this.pose(dt, t, curve); if (this.actor) { this.boot = 1; this.actor.pose(dt, t); return; } this.boot = clamp(this.boot + (this.rest && this.v < 0.05 && !this.next && this.ride.name === 'cycle' ? dt / 0.5 : -dt / 0.35)); if (this.boot > 0) stand(this, smooth(0, 1, this.boot), t);
   }
+  /** he changes his place between two pictures: the next one already shows him there */
+  anew(t) { this.lean.rotation.z = this.lean0 ?? 0; this.pose(0, t, 0); if (this.actor) this.actor.pose(0, t); else if (this.boot > 0) stand(this, smooth(0, 1, this.boot), t); }
   pose(dt, t, curve) {
     const ph = this.phase; U.uMorph.value = this.morph; this.crank.quaternion.setFromAxisAngle(_x, ph - CR0).multiply(this.crank0);
     const ahead = clamp(curve * 7, -0.55, 0.55); this.look = lerp(this.look, ahead + (this.lookAt ?? 0), 1 - Math.exp(-3 * dt));

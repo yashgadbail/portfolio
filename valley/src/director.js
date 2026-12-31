@@ -40,7 +40,7 @@ export class Director {
   constructor(g) {
     this.g = g; this.on = !g.story.calm && !(g.lean > 2); this.L = []; this.done = new Set(); this.now = null; this.black = 0; this.rest = 0; this.c = new Lens(g); this.input = { pedal: 1, brake: 0, steer: 0, sprint: 0 }; this.act = calmly(); this.home = { p: new THREE.Vector3(), q: new THREE.Quaternion(), f: 50 };
     const ui = g.story.ui; this.skipper = el('button', 'skip', 'Skip'); this.skipper.type = 'button'; this.skipper.onclick = () => this.skip(); ui.append(el('div', 'bar top'), el('div', 'bar'), this.skipper);
-    addEventListener('keydown', (e) => { if (this.now && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Space|Escape|Enter)$/.test(e.code) && !g.story.sheet) { e.preventDefault(); e.stopImmediatePropagation(); this.skip(); } }, true);
+    addEventListener('keydown', (e) => { if ((this.now || this.lent) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Space|Escape|Enter)$/.test(e.code) && !g.story.sheet) { e.preventDefault(); e.stopImmediatePropagation(); this.skip(); } }, true);
     g.cross.gate = () => !this.holds();
   }
   // ---------- getting ready
@@ -99,7 +99,9 @@ export class Director {
     const A = cam.aspect, open = clamp(1.6 / A, 1, 1.9) ** 0.8; let f = Math.atan(Math.tan(c.f * Math.PI / 360) * open) * 360 / Math.PI; if (back > 0) { cam.position.lerp(H.p, back); cam.quaternion.slerp(H.q, back); f = lerp(f, H.f, back); } cam.fov = Math.min(f, 100); cam.updateProjectionMatrix(); this.wasCut = cut;
   }
   // ---------- the end
-  skip() { const n = this.now; if (n && !n.skip) n.skip = 1; }
+  skip() { const n = this.now; if (n && !n.skip) n.skip = 1; else if (!n) this.lent?.(); }
+  /** the frame of a film scene for a picture that is not one of them: the ending. skip: what the button does; null takes the frame away */
+  lend(skip) { const c = this.g.story.ui.classList; if (!skip === !this.lent) { this.lent = skip; return; } this.lent = skip; if (skip) { c.remove('after'); c.add('film', 'star'); } else { c.replace('film', 'after'); c.remove('star'); setTimeout(() => c.remove('after'), 650); } }
   stop(cut) {
     const n = this.now, g = this.g, r = g.rider; if (!n) return; const q = n.q; this.now = null; r.act = null; q.stop?.(q.S, this.c, cut); if (q.S.root) q.S.root.visible = false; g.shake = 0; const end = n.s0 + q.far, through = n.turned; this.rest = 0; if (cut) this.black = 1; if (!through) { if (cut) r.place(end, q.side?.(q.len, n.side0) ?? n.side0, 1); r.s = end; } r.v = q.V(q.len); if (cut || !q.out) g.snap = true; g.story.ui.classList.replace('film', 'after'); setTimeout(() => g.story.ui.classList.remove('after'), 650); g.sound.film?.(null, cut);
   }

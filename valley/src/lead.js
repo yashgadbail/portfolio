@@ -7,9 +7,12 @@ import { part } from './again.js'; import { crashes } from './alive.js';
 import './lead.css';
 const q = matchMedia('(prefers-reduced-motion: reduce)'), FILL = 'position:absolute;inset:0;width:100%;height:100%;';   // what decides whether the film lies on the page or fills it stands on the elements themselves: it must not depend on a stylesheet that comes late
 const el = (t, c, x = '', css = '') => { const e = document.createElement(t); e.className = c; e.textContent = x; e.style.cssText = css; return e; };
-const box = el('div', 'lead', '', 'position:fixed;inset:0;z-index:5;overflow:hidden;background:#000'), reel = el('div', 'reel', '', FILL + 'background:center / cover no-repeat'), words = el('p', '', 'Loading the ride'), skip = el('button', '', 'Skip the opening'), base = new URL('film/', document.baseURI).href;
+const box = el('div', 'lead', '', 'position:fixed;inset:0;z-index:5;overflow:hidden;background:#000'), reel = el('div', 'reel', '', FILL + 'background:center / cover no-repeat'), words = el('p', 'note', 'Loading the ride'), tale = el('p', 'tale'), skip = el('button', '', 'Skip the opening'), base = new URL('film/', document.baseURI).href;
 const small = Math.max(innerWidth, innerHeight) * devicePixelRatio < 1300 || navigator.connection?.saveData, size = small ? '_s' : ''; words.setAttribute('role', 'status'); skip.hidden = true; skip.type = 'button';
 const WHITE = 4.9, still = `url(${base}hold.webp)`, NEW = ['webm', 'video/webm; codecs="av01.0.08M.10"'], OLD = ['mp4', 'video/mp4; codecs="avc1.640028"']; let due = null, open = false, dead = false, now = null, ride = null, top = 0, quiet = q.matches || /skip/.test(location.search);
+/** what the opening tells, once the picture moves: [from second, to second, words]. Whoever waits longer hears a little more; as soon as the ride is ready no new line begins */
+const TALE = [[1.6, 5.6, 'Welcome to the world we live in.'], [6.4, 11.4, "It's a simulation, and the star that runs it is burning out."], [12.4, 16.6, "Please don't lean on the edges. They aren't finished."], [19, 23.4, 'Six relics could save it. Somebody would have to go and find them.'], [26, 30, 'Somebody with a bicycle, for example.']];
+const tell = () => { const t0 = performance.now(); let n = -1; const f = () => { const t = (performance.now() - t0) / 1000, i = TALE.findIndex(([a, b]) => t >= a && t < b), over = dead || quiet || box.classList.contains('white'); if (over || i < 0 || open && i !== n) { if (n >= 0 || over) tale.classList.remove('on'); n = over ? n : i < 0 ? -1 : n; } else if (i !== n) { n = i; tale.textContent = TALE[i][2]; tale.classList.add('on'); } if (!over && t < 31) setTimeout(f, 120); }; f(); };
 const go = () => { ride ??= part(() => import('./main.js')).catch((e) => { console.error(e); words.textContent = 'The ride could not be loaded. Please reload the page.'; }); };
 const land = () => { due?.(0); due = null; };   // from here on the camera comes down over the valley
 const leave = (ms) => { if (dead) return; dead = true; box.style.transition = `opacity ${ms}ms cubic-bezier(.45,0,.35,1)`; box.style.pointerEvents = 'none'; void box.offsetWidth; box.classList.add('gone'); box.style.opacity = 0; setTimeout(() => { box.remove(); for (const v of reel.querySelectorAll('video')) { v.pause(); v.replaceChildren(); v.load(); } }, ms + 60); };
@@ -32,11 +35,11 @@ const film = async () => {
   // once the ride is ready nobody waits for a film that stands still: after three seconds without a new picture it gives way to the valley
   let at = -1, since = 0; const watch = setInterval(() => { if (dead || quiet) return clearInterval(watch); const v = b.asked && now !== b ? b : now ?? a, t = v.currentTime + (v === b ? 1e3 : 0), n = performance.now(); if (!open || document.hidden || t !== at) { at = t; since = n; } else if (n - since > 3000) { land(); leave(900); } }, 400);
   const kinds = await order(); fill(a, kinds); a.addEventListener('playing', () => { fill(l, kinds); fill(b, kinds); }, { once: true });
-  play(a, 900).then(() => setTimeout(go, 500)).catch(plain); setTimeout(go, 4000);   // the ride follows as soon as the picture moves
+  play(a, 900).then(() => { tell(); setTimeout(go, 500); }).catch(plain); setTimeout(go, 4000);   // the ride follows as soon as the picture moves
 };
 // it has died on this device again and again, whatever it left out: then the work is shown without the ride, until he asks for it once more
 const tired = crashes() > 2; if (tired) { window.__why = 'The ride needs more memory than this device can give it.'; dead = true; import('./story.js'); }
-else { box.append(reel, words, skip); document.body.append(box); if (quiet) plain(); else film(); }
+else { box.append(reel, tale, words, skip); document.body.append(box); if (quiet) plain(); else film(); }
 skip.onclick = () => { land(); leave(700); };
 /** p 0..1, and what is being made at the moment */
 window.__lead = { at(p, text) { if (!dead && text) words.textContent = text; }, open(then) { due = then; open = true; words.classList.add('off'); if (/skip/.test(location.search)) { land(); dead = true; box.remove(); return; } if (quiet) return plain(); skip.hidden = false; box.classList.add('through'); window.__next?.(); }, fail(text) { words.textContent = text; } };

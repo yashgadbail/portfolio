@@ -56,10 +56,10 @@ export class Herd {
   }
   // ---------- the race
   challenge(dt, r, him, g) {
-    const P = g.play, N = this.L.length, touch = g.story?.isHand; if (!this.race) { if (this.run > 1 && him.fwd && him.S > FROM && him.S < TILL && r.v > 3 && P.start({ id: 'horses', name: 'Race the horses to the big oak', unit: 'of ' + N })) this.race = { t: 0, off: 0 }; return; }
+    const P = g.play, N = this.L.length, touch = g.story?.isHand; if (!this.race) { if (this.run > 1 && him.fwd && him.S > FROM && him.S < TILL && r.v > 3 && P.start({ id: 'horses', unit: 'of ' + N })) this.race = { t: 0, off: 0 }; return; }
     const q = this.race; q.t += dt; if (P.now?.id !== 'horses') { this.race = null; return; } const past = this.L.filter((h) => h.s < him.S).length; q.off = !him.on && abs(him.side) > 4 || r.v < 1.5 || him.on && !him.fwd ? q.off + dt : 0; if (q.off > 1.6 || q.t > 60) { P.drop(); this.race = null; return; }
-    if (him.S >= OAK) { if (past) P.end(past, past === N ? 'horses beaten. You won the race' : 'horses beaten'); else { P.drop(); g.quest.show('They were faster this time', 5); } this.race = null; return; }
-    q.fast = max(q.fast ?? 0, g.input.sprint); P.now.name = `horses behind you, ${max(10, Math.ceil((OAK - him.S) / 10) * 10)} m to the oak`; if (q.t > 3.2 && !q.fast && q.t < 7) { if (!q.told) { q.told = true; g.quest.show(touch ? 'Hold <b>Sprint</b> to go faster' : 'Hold <b>Shift</b> to sprint', 3.4); } } else P.score(past);
+    if (him.S >= OAK) { if (past) P.end(past, past === N ? 'You won the race' : past === 1 ? 'You beat one horse' : `You beat ${past} horses`); else P.miss('They were faster this time'); this.race = null; return; }
+    q.fast = max(q.fast ?? 0, g.input.sprint); P.hint(null, q.t > 3.2 && !q.fast && q.t < 9 ? (touch ? 'Hold <b>Sprint</b> to go faster' : 'Hold <b>Shift</b> to go faster') : `Horses behind you. ${max(10, Math.ceil((OAK - him.S) / 10) * 10)} m to the oak`); P.score(past);
   }
   /** tall plants go down where a horse runs */
   tread(h, r, trail) { if (h.v < 0.3 || abs(h.side) < 3.3 || hypot(h.x - r.x, h.z - r.z) > 58 || crop(h.x, h.z).sun < 0.1) return; const a = sin(h.yaw), b = cos(h.yaw); for (const [d, q, k] of [[2.1, 0.55, 0.35], [1.6, 0.65, 0.7], [1.0, 0.75, 1], [0.2, 0.75, 1], [-0.6, 0.75, 1]]) trail.press(h.x + a * d, h.z + b * d, q, k); }

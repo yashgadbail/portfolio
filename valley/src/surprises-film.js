@@ -1,6 +1,6 @@
 // Up, up, down, down, left, right, left, right: for half a minute the ride is a silent film, with title cards and somebody at the piano.
 import { clamp } from './noise.js';
-const LEN = 30, FACES = { valley: 'A cyclist rides out, in search of six lost reels.', ocean: 'The sea is one hand deep. He does not trust it.', desert: 'The red planet. Nobody has swept it for some time.', jungle: 'Something large is breathing. He pretends to admire the ferns.', scrap: 'He asks the way. The machines consider it.', city: 'Rain. He has forgotten his umbrella.', cinema: 'At the pictures, at last.' };
+const LEN = 30, FACES = { valley: 'A cyclist rides out, in search of six lost relics.', ocean: 'The sea is one hand deep. He does not trust it.', desert: 'The red planet. Nobody has swept it for some time.', jungle: 'Something large is breathing. He pretends to admire the ferns.', scrap: 'He asks the way. The machines consider it.', city: 'Rain. He has forgotten his umbrella.', cinema: 'At the pictures, at last.' };
 // a small stride of its own: [beat, note, length]; left hand and right hand
 const L = [45, 52, 40, 52, 38, 50, 43, 50, 41, 48, 38, 50, 40, 47, 40, 44], R = [[0, 76], [0.5, 75], [1, 76], [1.5, 72], [2, 69], [3, 71], [3.5, 72], [4, 74], [4.5, 73], [5, 74], [5.5, 71], [6, 67], [7, 69], [7.5, 71], [8, 72], [8.5, 71], [9, 72], [9.5, 69], [10, 65], [11, 67], [11.5, 69], [12, 71], [12.5, 70], [13, 71], [13.5, 68], [14, 64], [15, 68]], BEAT = 0.29;
 export function silent(g) {

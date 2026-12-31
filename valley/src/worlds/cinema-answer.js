@@ -17,7 +17,7 @@ export function answering(w, g) {
   const say = (b, from) => { if (!b) return; b.howl(); b.calling = b.call.time = from; b.due = 4; }, to = (at) => { A.at = at; A.t = 0; };
   /** over: he may ride on, and what he stood on the ground for is gone */
   const off = (wait, r) => { if (A.stay && r) r.rest = false; A.at = 'off'; A.wait = wait; A.n = 0; A.stay = A.sat = false; w.act = null; };
-  const done = (wait, r) => { if (A.n) g.play.end(A.n); else g.play.drop(); off(wait, r); };
+  const done = (wait, r) => { if (A.n) g.play.end(A.n, A.n >= MOST ? 'The whole pack howls with you' : ''); else g.play.drop(); off(wait, r); };
   w.action = () => { if (A.at !== 'now') return; to('mine'); A.n++; A.one = A.two = false; w.act = null; g.play?.score(A.n); g.sound?.cue?.('howlback', {}); };
   A.reset = () => { if (g.play?.now?.id === 'howl') g.play.drop(); off(0, g.rider); A.up = A.eye = A.lift = 0; };
   /** s: his metre; quiet: he rides here on his way to the cinema and nothing else is going on */
@@ -25,15 +25,15 @@ export function answering(w, g) {
     const S = P.S, i = g.input, asks = i.sprint || i.steer || i.pedal > 0.9; A.t += dt; A.up = A.at === 'mine' && A.t < 2.0 ? 1 : 0; A.lift = clamp(A.lift + (A.up ? dt / 0.45 : -dt / 0.6)); if (A.lift > 0) r.tuck = -2.6 * smooth(0, 1, A.lift);
     A.eye = clamp(A.eye + (A.stay ? dt / 2.6 : -dt / 1.9));
     if (A.at === 'off') {
-      A.wait -= dt; if (!quiet || asks || s < START[0] || s > START[1] || S.t < 0 || S.t < 3 && s < 3362 || A.wait > 0 || !g.play?.free || !g.play.start({ id: 'howl', name: 'Answer the wolves', unit: 'in a row' })) return;
-      g.play.now.name = 'with the wolves'; g.quest.left = 5.5; S.i = 99; A.stay = true; A.sat = false; say(lone, 0.7); to('listen');
+      A.wait -= dt; if (!quiet || asks || s < START[0] || s > START[1] || S.t < 0 || S.t < 3 && s < 3362 || A.wait > 0 || !g.play?.free || !g.play.start({ id: 'howl' })) return;
+      S.i = 99; A.stay = true; A.sat = false; say(lone, 0.7); to('listen');
     }
     if (g.play?.now?.id !== 'howl') { off(6, r); return; }                      // a scene or another world came up
     if (!quiet || asks || A.sat && !r.rest) { done(A.n ? 9 : 1e9, r); return; }
     // he brakes softly and puts a foot on the ground
     if (!r.rest) { const rem = Math.max(0, REST - s), vm = Math.sqrt(4.4 * rem); r.v = clamp(r.v, Math.min(vm, 0.6), Math.max(vm, r.v - 2.8 * dt)); if (r.v < 0.12 || rem < 0.03) { r.v = 0; r.rest = true; } } A.sat = r.rest;
-    if (A.at === 'listen') { if (lone.calling < 0 || lone.calling > VOICE + HEARD) { to('now'); A.last = A.n ? Math.max(1.5, 3.0 - 0.2 * A.n) : 4.5; w.act = 'Howl back'; } }
-    else if (A.at === 'now') { if (A.t > A.last) done(A.n ? 9 : 1e9, r); }
+    if (A.at === 'listen' || A.at === 'mine') g.play.hint(0, A.n ? 'Listen. Then howl again' : 'Listen to the wolf first'); if (A.at === 'listen') { if (lone.calling < 0 || lone.calling > VOICE + HEARD) { to('now'); A.last = A.n ? Math.max(1.5, 3.0 - 0.2 * A.n) : 4.5; w.act = 'Howl back'; } }
+    else if (A.at === 'now') { g.play.hint(1 - A.t / A.last, 'Now! Howl back'); if (A.t > A.last) done(A.n ? 9 : 1e9, r); }
     else if (A.at === 'last') { if (A.t > 5.6) done(1e9, r); }
     else {
       if (!A.one && A.t > 1.0) { A.one = true; say(L[BEHIND[(A.n - 1) % 3]], 0.9); } if (!A.two && A.t > 1.7 && A.n > 3) { A.two = true; say(L[BEHIND[A.n % 3]], 0.9); }

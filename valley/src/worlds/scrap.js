@@ -181,8 +181,8 @@ function life(w, need) {
     const P = this.g.play, x = this.g.cross, Q = this.g.quest; if (!P) return; const inside = r.s > S0 && r.s < S1, up = E.reduce((n, b) => n + b.awake, 0);
     // one text only: the name of the challenge says what the world would say on arrival
     if (inside && (this.pass || !this.tried) && Q?.wait?.[1] === quest.goal) Q.wait = null;
-    if (this.pass) { if (P.now?.id !== 'sleepers') { this.pass = null; return; } if (up && P.now.t > 3.2) P.score(up); if (up === E.length && (this.pass.t ??= P.now.t + 1.2) < P.now.t) { P.end(up, 'Good morning, everyone'); this.pass = null; } else if (!inside) { if (up) P.end(up, up === E.length ? 'Good morning, everyone' : 'of ten robots'); else P.drop(); this.pass = null; } }
-    else if (!this.tried && inside && !x.now && up < E.length && P.start({ id: 'sleepers', name: 'Ten old robots sleep here. Can your horn wake them all?', unit: 'awake' })) { P.now.name = 'of ten robots'; Q.left = 6; this.pass = {}; this.tried = true; }
+    if (this.pass) { if (P.now?.id !== 'sleepers') { this.pass = null; return; } P.score(up); P.hint(up / E.length); if (up === E.length && (this.pass.t ??= P.now.t + 1.2) < P.now.t) { P.end(up, 'Good morning, everyone'); this.pass = null; } else if (!inside) { if (up) P.end(up, up === E.length ? 'Good morning, everyone' : 'The others sleep on'); else P.drop(); this.pass = null; } }
+    else if (!this.tried && inside && !x.now && up < E.length && P.start({ id: 'sleepers', unit: 'of ' + E.length })) { this.pass = {}; this.tried = true; }
     else if (r.s > S1 + 110 || r.s < S0 - 20) { this.tried = false; for (const b of E) if (b.awake || b.due !== undefined) { b.reset(); b.due = undefined; } }       // out of sight they fall asleep again
   };
   w.begin = function () { this.t = 0; this.act = null; this.count = 0; this.won = false; this.D = 1; this.lampT = 0; this.told = false; this.up = 0; this.vy = 0; this.slew = 0; this.vs = 0; this.pass = null; this.tried = this.taught = false; this.pools.begin(); this.go = false; this.swing = 0; this.lamp.value = 0; for (const b of B) { b.reset(); b.due = undefined; } };

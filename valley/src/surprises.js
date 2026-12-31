@@ -26,7 +26,7 @@ class Surprises {
   names() { return [...SECRETS].join(' '); }
   /** a secret was found: its line, then how many there are. Told once; found again it stays quiet */
   secret(id, text, wait = 0) {
-    if (this.found.has(id)) return false; this.found.add(id); try { localStorage.setItem(KEY, JSON.stringify([...this.found])); } catch { /* then not */ }
+    if (this.found.has(id)) return false; this.found.add(id); this.g.teller?.ask('egg', 20); try { localStorage.setItem(KEY, JSON.stringify([...this.found])); } catch { /* then not */ }
     const n = [...this.found].filter((k) => SECRETS.has(k)).length, all = n >= SECRETS.size; if (text) this.say(text, 5.5, wait); this.say(all ? `All ${n} secrets. Whoever looks this closely should write to me.` : `${n} of ${SECRETS.size} secrets`, all ? 7 : 3.4, text ? 0 : wait); this.g.sound?.cue?.('found', {}); return true;
   }
   say(text, sec = 5, wait = 0) { this.lines.push([text, sec, wait]); }

@@ -83,10 +83,10 @@ export async function shore(S, root) {
       const s = r.s, P = g.play, far = S.far(J.x, J.z); jetty.visible = far < 420; chock.visible = S.far(chock.position.x, chock.position.z) < 90;
       // ---- the race: he comes near, it rocks over the wood that held it, and it is faster than it looks
       const step = Math.abs(s - was); was = s; watch(dt, r);
-      if (w.mode === 'wait') { if (r.dir > 0 && !r.free && s >= GO && s < GO + 4 && r.v > 3 && P?.free) { w.mode = 'roll'; w.race = P.start({ id: 'shore', name: 'Race the barrel to the lake', unit: 's', low: true }); w.t = w.road = w.still = 0; g.sound?.cue?.('wood', { x: w.x, y: w.y + 1, z: w.z }); } }
+      if (w.mode === 'wait') { if (r.dir > 0 && !r.free && s >= GO && s < GO + 4 && r.v > 3 && P?.free) { w.mode = 'roll'; w.race = P.start({ id: 'shore', low: true }); w.t = w.road = w.still = 0; g.sound?.cue?.('wood', { x: w.x, y: w.y + 1, z: w.z }); } }
       else if (w.mode !== 'float' || far < 260) this.roll(dt, t, r);
       // only a ride from one end to the other counts: whoever turns round, leaves the road, stands still or is suddenly somewhere else has given up
-      if (w.race) { if (P?.now?.id !== 'shore') w.race = false; else { w.t += dt; w.road += step; w.still = r.v < 0.8 ? w.still + dt : 0; P.score(w.t); if (step > 3 || w.t > 40 || w.still > 2.5 || r.dir < 0 || r.free) { P.drop(); w.race = false; } else if (s >= GOAL) { if (w.t > 3 && w.road > GOAL - GO - 6) P.end(w.t, w.mode === 'roll' ? 'You beat the barrel' : 'The barrel was faster'); else P.drop(); w.race = false; } } }
+      if (w.race) { if (P?.now?.id !== 'shore') w.race = false; else { w.t += dt; w.road += step; w.still = r.v < 0.8 ? w.still + dt : 0; P.score(w.t); P.hint(null, w.t < 2.4 ? '' : w.mode === 'float' || w.s > s + 1.5 ? 'The barrel is ahead of you' : s > w.s + 1.5 ? 'You are ahead' : ''); if (step > 3 || w.t > 40 || w.still > 2.5 || r.dir < 0 || r.free) { P.drop(); w.race = false; } else if (s >= GOAL) { if (w.t > 3 && w.road > GOAL - GO - 6) P.end(w.t, w.mode === 'roll' ? 'You beat the barrel' : 'The barrel was faster'); else P.drop(); w.race = false; } } }
       // it lies in its old place again as soon as he is back before the start and sees neither it nor that place
       if (w.mode !== 'wait' && !w.race && (far > 330 || s < GO - 1 && s > 60 && !S.sees(w.x, w.y + 0.4, w.z, 0.7) && !S.sees(chock.position.x, chock.position.y + 0.4, chock.position.z, 0.9))) rest(); w.o.visible = S.far(w.x, w.z) < 260; splash.update(dt, t, r);
       // ---- the swans

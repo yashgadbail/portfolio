@@ -18,7 +18,7 @@ const END = WAY.find(([w]) => w === 'desert')[2], LATE = END - TO;          // w
 export const info = { ride: 'buggy', suit: 1, cloth: [-1, 0, 0], style: style.film, edge: [5.6, 2.0, 0.42], look: { night: 0, exposure: 0.92, ink: 1, shafts: 0.9, sat: 1.0, contrast: 1.05, grain: 1, tint: [1.0, 1.0, 1.0] } };
 export const quest = { need: 3 }, GOAL = 'The wind tore up a logbook. Drive through the pages.';          // said just before the first page, not on arrival
 /** what the pages say; the wording is a draft */
-export const PAGES = [['SOL 46', 'Dust storm over. Found a film reel under the sand.', 'reel'], ['SOL 51', 'Rover battery at 84 %. Drove 12 km to the ridge.', 'range'], ['SOL 58', 'Potatoes: 400 plants. Ketchup: none.', 'food'], ['SOL 63', 'The wind took the logbook. Page by page.', 'log'], ['SOL 70', 'Ship leaves at noon. Reel is packed.', 'launch']];
+export const PAGES = [['SOL 46', 'Dust storm over. Found a glass ball with a potato in it.', 'relic'], ['SOL 51', 'Rover battery at 84 %. Drove 12 km to the ridge.', 'range'], ['SOL 58', 'Potatoes: 400 plants. Ketchup: none.', 'food'], ['SOL 63', 'The wind took the logbook. Page by page.', 'log'], ['SOL 70', 'Ship leaves at noon. The potato is packed.', 'launch']];
 const SPOT = [[1388, -1.7], [1436, 1.9], [1478, -1.3], [1524, 2.2], [1572, -0.8]], p = new THREE.Vector3(), q = new THREE.Vector3();
 const CREW = [1530, -31];                                               // the middle of the landing site: metre, metres to the side
 class Desert extends World {

@@ -1,0 +1,14 @@
+/* the counter of a game: a round dial with the number in it, and beside it what to do */
+.board { display: none; align-items: center; gap: 16px; } .board.on { display: flex; animation: board .32s cubic-bezier(.2, .8, .2, 1); } @keyframes board { from { opacity: 0; transform: translateY(-8px); } }
+#ui > .board { position: absolute; left: 50%; top: calc(var(--t) + 58px); translate: -50% 0; } .board { position: relative; }
+.board::before { content: ''; position: absolute; z-index: -1; inset: -26px -54px -26px -22px; background: radial-gradient(closest-side, rgb(4 10 14 / .46), rgb(4 10 14 / .26) 62%, #0000); }
+.dial { position: relative; flex: none; width: 104px; height: 104px; } .dial svg { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; } .dial circle { fill: none; } .dial .face { fill: rgb(10 20 16 / .66); } .dial .ring { stroke: rgb(251 251 244 / .30); stroke-width: 4; } .dial .arc { stroke: var(--petal); stroke-width: 7; stroke-dasharray: 0 100; transition: stroke-dasharray .25s linear; }
+.dial p { position: absolute; inset: 0; margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; } .dial b { font-weight: 740; font-stretch: 78%; font-size: 42px; font-variant-numeric: tabular-nums; } .dial b.long { font-size: 34px; } .dial span { margin-top: 3px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.says { min-width: 0; text-shadow: var(--shade); } .says h3 { margin: 0; font-weight: 760; font-stretch: 72%; font-size: 31px; line-height: 1; white-space: nowrap; } .says p { margin: 5px 0 0; font-size: 18px; line-height: 1.25; font-weight: 560; } .says .more { font-size: 16px; } .says p:empty { display: none; } .says b { font-weight: 760; color: var(--petal); }
+/* before it begins the dial fills up to the start; once it runs the number is what counts */
+.board[data-mode="soon"] .dial .face { fill: rgb(10 20 16 / .5); } .board[data-mode="won"] .dial .face { fill: var(--petal); } .board[data-mode="won"] .dial p { color: var(--leaf); } .board[data-mode="won"] .dial { animation: won-dial .5s cubic-bezier(.2, .8, .2, 1); } @keyframes won-dial { 0% { transform: scale(.86); } 55% { transform: scale(1.08); } }
+.board[data-mode="lost"] .dial { display: none; }
+#ui.playing .left { max-width: min(30em, calc(50vw - 260px)); }
+.tight .board { gap: 12px; } .tight .dial { width: 76px; height: 76px; } .tight .dial b { font-size: 30px; } .tight .dial b.long { font-size: 25px; } .tight .dial span { font-size: 12px; margin-top: 2px; } .tight .says h3 { font-size: 24px; } .tight .says p { font-size: 16px; margin-top: 3px; } .tight .says .more { font-size: 15px; }
+#ui.tight.playing .left { max-width: min(326px, 46vw); } #ui.tall.playing .left { max-width: none; } #ui.tight.playing .goal { display: none; }
+@media (prefers-reduced-motion: reduce) { .board.on, .board[data-mode="won"] .dial { animation: none; } .dial .arc { transition: none; } }

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffc42e">
+<title>Riders on yashgb.com</title>
+<link rel="icon" type="image/png" href="../icon-180.png">
+<style>
+@font-face { font-family: Archivo; src: url(../fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+:root { --petal: #ffc42e; --leaf: #12261c; --rail: rgb(18 38 28 / .32); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--petal); color: var(--leaf); font: 430 18px/1.45 Archivo, 'Arial Narrow', Arial, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(56px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+h1 { margin: 0; font-weight: 680; font-stretch: 70%; font-size: 30px; line-height: 1.1; }
+.hero { margin: 22px 0 0; font-weight: 740; font-stretch: 62%; font-size: clamp(120px, 34vw, 250px); line-height: .8; letter-spacing: -.01em; }
+.since { margin: 14px 0 0; font-weight: 600; font-size: 21px; line-height: 1.3; }
+.note { margin: 6px 0 0; max-width: 34em; }
+h2 { margin: 44px 0 14px; padding-top: 12px; border-top: 2px solid var(--leaf); font-weight: 700; font-stretch: 72%; font-size: 28px; line-height: 1.1; }
+.way { list-style: none; margin: 0; padding: 0; }
+.way li { display: grid; grid-template-columns: 10.5em 1fr; align-items: center; min-height: 40px; border-radius: 3px; }
+.way .track { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.way i { display: block; height: 16px; background: var(--leaf); border-radius: 0 4px 4px 0; flex: 0 0 auto; }
+.way b { font-weight: 700; }
+.days { position: relative; margin: 0 0 6px; padding-top: 26px; }
+.days .plot { display: flex; align-items: flex-end; height: 150px; border-bottom: 1px solid var(--rail); }
+.days .day { flex: 1 1 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; min-width: 0; padding: 0 1px; border: 0; background: none; font: inherit; color: inherit; }
+.days .day i { display: block; width: 100%; max-width: 22px; background: var(--leaf); border-radius: 4px 4px 0 0; }
+.ends { display: flex; justify-content: space-between; font-size: 16px; font-weight: 560; }
+.more { list-style: none; margin: 0; padding: 0; } .more li { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-bottom: 1px solid var(--rail); } .more b { font-weight: 700; }
+.tip { position: fixed; z-index: 2; left: 0; top: 0; pointer-events: none; background: var(--leaf); color: #fbfbf4; padding: 8px 12px; border-radius: 3px; font-size: 16px; line-height: 1.3; max-width: 240px; visibility: hidden; } .tip.on { visibility: visible; } .tip b { display: block; font-size: 19px; font-weight: 700; }
+[tabindex]:hover, .day:hover { background: rgb(18 38 28 / .10); } :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+details { margin-top: 36px; } summary { cursor: pointer; font-weight: 640; min-height: 44px; display: list-item; padding: 10px 0; } .wide { overflow-x: auto; } table { border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; } th, td { text-align: right; padding: 7px 10px; border-bottom: 1px solid var(--rail); white-space: nowrap; } th:first-child, td:first-child { text-align: left; padding-left: 0; } thead th { font-weight: 640; vertical-align: bottom; }
+button.off, a.back { display: inline-flex; align-items: center; min-height: 48px; border: 2px solid var(--leaf); border-radius: 3px; background: none; color: var(--leaf); font: 660 18px/1.2 Archivo, 'Arial Narrow', Arial, sans-serif; padding: 9px 18px; cursor: pointer; text-decoration: none; } button.off:hover { background: rgb(18 38 28 / .10); } a.back { background: var(--leaf); color: var(--petal); } a.back:hover { background: #20402f; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) { .way li { grid-template-columns: 8.6em 1fr; } body { font-size: 17px; } }
+@media (forced-colors: active) { .way i, .day i { forced-color-adjust: none; background: CanvasText; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Riders on yashgb.com</h1>
+  <p class="hero" id="sum" aria-live="polite">&nbsp;</p>
+  <p class="since" id="since">Loading the numbers</p>
+  <p class="note" id="stop" hidden></p>
+  <div id="all" hidden>
+    <h2>How far they ride</h2>
+    <ol class="way" id="way"></ol>
+    <h2>Visits in the last 30 days</h2>
+    <div class="days"><div class="plot" id="days"></div></div>
+    <p class="ends" style="margin:0"><span id="from"></span><span id="to"></span></p>
+    <h2>What else they do</h2>
+    <ul class="more" id="more"></ul>
+    <details><summary>All numbers as a table</summary><div class="wide"><table id="table"></table></div></details>
+  </div>
+  <h2>How this is counted</h2>
+  <p class="note">Only totals are kept: no cookies, no names, no addresses. Loading the page again in the same tab counts once. Coming back later counts as a new visit, so one person can be in here more than once.</p>
+  <div class="acts"><a class="back" href="../">To the ride</a><button type="button" class="off" id="off" aria-pressed="false">Don't count this device</button></div>
+  <p class="note" id="told" role="status"></p>
+</main>
+<div class="tip" id="tip" aria-hidden="true"></div>
+<script type="module">
+const $ = (id) => document.getElementById(id), el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+const STEPS = [['open', 'Opened the page'], ['ride', 'Started riding'], ['ocean', 'Ocean planet'], ['desert', 'Red desert'], ['jungle', 'Dinosaur jungle'], ['scrap', 'Robot scrapyard'], ['city', 'Rainy city'], ['cinema', 'Open-air cinema'], ['show', 'Saw the show']];
+const MORE = [['phone', 'Came with a phone or tablet'], ['ticket', 'Opened the ticket counter'], ['write', 'Opened "Write to me"']];
+const num = (n) => n.toLocaleString('en-GB'), day = (d, o = { day: 'numeric', month: 'long', year: 'numeric' }) => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', o), visits = (n) => `${num(n)} ${n === 1 ? 'visit' : 'visits'}`, share = (n, all) => (all ? `${Math.round(100 * n / all)}% of all visits` : '');
+// ---- what a finger, the mouse or the keyboard rests on tells its number
+const tip = $('tip'), show = (e, head, text) => { const on = () => { tip.replaceChildren(el('b', head), document.createTextNode(text)); tip.classList.add('on'); const r = e.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, y = r.top - h - 6; tip.style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px, ${y < 8 ? r.bottom + 6 : y}px)`; }, no = () => tip.classList.remove('on'); for (const n of ['pointerenter', 'pointermove', 'focus', 'click']) e.addEventListener(n, on); for (const n of ['pointerleave', 'blur']) e.addEventListener(n, no); };
+addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
+function draw(all) {
+  const T = {}; for (const d of Object.values(all.days)) for (const k in d) T[k] = (T[k] ?? 0) + d[k]; const n = T.open ?? 0;
+  $('sum').textContent = num(n); $('since').textContent = `${n === 1 ? 'visit' : 'visits'} since ${day(all.since)}`; if (!n) { $('stop').textContent = 'Nobody has been counted yet. The next rider is number one.'; $('stop').hidden = false; return; }
+  const most = Math.max(...STEPS.map(([k]) => T[k] ?? 0)), room = 'calc((100% - 4.2em) * ';
+  for (const [k, name] of STEPS) { const v = T[k] ?? 0, li = el('li'), t = el('div', undefined, 'track'), bar = el('i'); bar.style.width = v ? `max(3px, ${room}${v / most}))` : '0'; li.tabIndex = 0; t.append(bar, el('b', num(v))); li.append(el('span', name), t); show(li, `${share(v, n)}`, name); $('way').append(li); }
+  if (n >= 20) { let worst = null; for (let i = 1; i < STEPS.length; i++) { const lost = (T[STEPS[i - 1][0]] ?? 0) - (T[STEPS[i][0]] ?? 0); if (lost > (worst?.[0] ?? 0)) worst = [lost, i]; } if (worst) { const [lost, i] = worst; $('stop').textContent = i === 1 ? `Most people who leave do so before they start riding: ${num(lost)} of them.` : `Most riders stop between "${STEPS[i - 1][1]}" and "${STEPS[i][1]}": ${num(lost)} of them.`; $('stop').hidden = false; } }
+  // ---- thirty days, today on the right
+  const L = [], end = new Date(all.today + 'T12:00:00'); for (let i = 29; i >= 0; i--) { const d = new Date(end); d.setDate(d.getDate() - i); L.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
+  const V = L.map((d) => all.days[d]?.open ?? 0), top = Math.max(1, ...V), peak = V.lastIndexOf(top); V.forEach((v, i) => { const c = el('button', undefined, 'day'), bar = el('i'); c.type = 'button'; bar.style.height = v ? `max(3px, ${100 * v / top}%)` : '0'; c.setAttribute('aria-label', `${day(L[i])}: ${visits(v)}`); c.append(bar); show(c, visits(v), day(L[i])); $('days').append(c); if (i === peak && v) { const b = el('b', num(v)); b.style.cssText = `position:absolute;top:0;left:${(i + 0.5) / 30 * 100}%;transform:translateX(-50%);font-weight:700`; $('days').parentNode.append(b); } });
+  const short = { day: 'numeric', month: 'long' }; $('from').textContent = day(L[0], short); $('to').textContent = `Today, ${day(all.today, short)}`;
+  for (const [k, name] of MORE) { const li = el('li'), v = T[k] ?? 0; li.append(el('span', name), el('b', num(v))); show(li, share(v, n), name); $('more').append(li); }
+  const cols = [...STEPS, ...MORE], head = el('tr'); head.append(el('th', 'Day'), ...cols.map(([, name]) => el('th', name))); const H = el('thead'), B = el('tbody'); H.append(head); for (const [d, o] of [['All days', T], ...Object.entries(all.days).sort((a, b) => (a[0] < b[0] ? 1 : -1)).map(([d, o]) => [day(d, { day: 'numeric', month: 'short', year: 'numeric' }), o])]) { const r = el('tr'); r.append(el('td', d), ...cols.map(([k]) => el('td', num(o[k] ?? 0)))); B.append(r); } $('table').append(H, B);
+  $('all').hidden = false;
+}
+const own = /^(www\.)?yashgb\.com$/.test(location.hostname);
+try { const r = await fetch(own ? './totals.php' : 'https://yashgb.com/riders/totals.php', { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); draw(await r.json()); }
+catch (e) { console.warn(e); $('since').textContent = 'The numbers could not be loaded. Reload the page to try again.'; }
+// ---- his own visits can stay out of it
+const KEY = 'ride-untold', off = $('off'); let no = false; try { no = !!localStorage.getItem(KEY); } catch { /* cannot be remembered here */ }
+const mark = () => { off.textContent = no ? 'Count this device again' : 'Don\'t count this device'; off.setAttribute('aria-pressed', String(no)); }; mark();
+if (!own) off.hidden = true; off.onclick = () => { try { if (no) localStorage.removeItem(KEY); else localStorage.setItem(KEY, '1'); no = !no; $('told').textContent = no ? 'Visits from this browser are no longer counted.' : 'Visits from this browser are counted again.'; } catch { $('told').textContent = 'This browser does not allow the page to remember that.'; } mark(); };
+</script>
+</body>
+</html>

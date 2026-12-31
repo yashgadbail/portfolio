@@ -1,1 +1,0 @@
-export{y as MeshoptSimplifier}from"./main-DyzPSklg.js";

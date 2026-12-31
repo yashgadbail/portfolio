@@ -1,0 +1,1 @@
+export{y as MeshoptSimplifier}from"./main-DsU6hhcw.js";

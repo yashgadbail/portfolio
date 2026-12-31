@@ -1,36 +1,45 @@
 // What every further world is made of: its own air, sun and sky, a road that lies flat in it, ground around the road, and things standing along it.
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
-import { U, HAZE_G, paint, photo, tex } from '../look.js';
+import { U, HAZE_G, paint, photo, tex, upload } from '../look.js';
 import { at, road, STEPS } from '../land.js';
 import { clamp, lerp, smooth, rng, vnoise } from '../noise.js';
+import { breathe, bite, pmrem } from '../breath.js';
+import { ahead } from '../sky.js';
 
 export const NOISE = /* glsl */`
 float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
 float fb(vec2 p){ return vn(p)*0.5+vn(p*2.03+3.1)*0.25+vn(p*4.1+7.7)*0.125+vn(p*8.3+1.3)*0.0625; }`;
 const p = new THREE.Vector3(), q = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), K = new THREE.Vector3();
-export const breathe = () => new Promise((r) => setTimeout(r, 0));
+export { breathe, bite };
 export const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 
 /** how far every spot is from this stretch of road, and at which metre of it */
-export function lay(from, to, reach = 70, C = 2) {
+function layer(from, to, reach = 70, C = 2) {
   const R = [], n = to - from; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i <= n; i++) { at(from + i, 0, p); R.push(p.x, p.z, Math.sin(p.heading), Math.cos(p.heading)); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
   x0 -= reach + 4; z0 -= reach + 4; const W = Math.ceil((x1 + reach + 4 - x0) / C) + 1, H = Math.ceil((z1 + reach + 4 - z0) / C) + 1, D = new Float32Array(W * H).fill(1e9), S = new Float32Array(W * H), k = Math.ceil(reach / C);
-  for (let i = 0; i <= n; i++) { const x = R[i * 4], z = R[i * 4 + 1], ci = Math.round((x - x0) / C), cj = Math.round((z - z0) / C); for (let j = Math.max(0, cj - k); j <= Math.min(H - 1, cj + k); j++) for (let a = Math.max(0, ci - k); a <= Math.min(W - 1, ci + k); a++) { const dx = x0 + a * C - x, dz = z0 + j * C - z, d = dx * dx + dz * dz, m = j * W + a; if (d < D[m]) { D[m] = d; S[m] = i; } } }
+  const step = (i) => { const x = R[i * 4], z = R[i * 4 + 1], ci = Math.round((x - x0) / C), cj = Math.round((z - z0) / C); for (let j = Math.max(0, cj - k); j <= Math.min(H - 1, cj + k); j++) for (let a = Math.max(0, ci - k); a <= Math.min(W - 1, ci + k); a++) { const dx = x0 + a * C - x, dz = z0 + j * C - z, d = dx * dx + dz * dz, m = j * W + a; if (d < D[m]) { D[m] = d; S[m] = i; } } };
   /** [distance, metre, side] of a point, exact near the road */
   const out = { d: 999, s: 0, side: 0 };
-  return (x, z) => { const a = Math.round((x - x0) / C), j = Math.round((z - z0) / C); if (a < 0 || j < 0 || a >= W || j >= H || D[j * W + a] > reach * reach) { out.d = 999; out.s = 0; out.side = 999; return out; } let i = S[j * W + a] | 0, b = 1e9, bi = i; for (let k = Math.max(0, i - 4); k <= Math.min(n, i + 4); k++) { const d = (R[k * 4] - x) ** 2 + (R[k * 4 + 1] - z) ** 2; if (d < b) { b = d; bi = k; } }
+  const find = (x, z) => { const a = Math.round((x - x0) / C), j = Math.round((z - z0) / C); if (a < 0 || j < 0 || a >= W || j >= H || D[j * W + a] > reach * reach) { out.d = 999; out.s = 0; out.side = 999; return out; } let i = S[j * W + a] | 0, b = 1e9, bi = i; for (let k = Math.max(0, i - 4); k <= Math.min(n, i + 4); k++) { const d = (R[k * 4] - x) ** 2 + (R[k * 4 + 1] - z) ** 2; if (d < b) { b = d; bi = k; } }
     const dx = x - R[bi * 4], dz = z - R[bi * 4 + 1], sn = R[bi * 4 + 2], cs = R[bi * 4 + 3], fwd = clamp(-dx * sn - dz * cs, -0.5, 0.5); out.s = from + bi + fwd; out.side = dx * cs - dz * sn; out.d = Math.sqrt(b); return out; };
+  return { n, step, find };
 }
+export function lay(...a) { const L = layer(...a); for (let i = 0; i <= L.n; i++) L.step(i); return L.find; }
+async function softly(...a) { const L = layer(...a); for (let i = 0; i <= L.n; i++) { if (!(i & 7)) await bite(); L.step(i); } return L.find; }
 
 export class World {
   /** o: { name, from, to, sun: { dir, color, power }, air: { a, b, s, d }, rim, env, sky: { map, az, k, lift, tint, haze } | glsl } */
-  constructor(g, o) {
-    this.g = g; this.o = o; this.from = o.from; this.to = o.to; this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0xffffff, 1, 10000); this.root = new THREE.Group(); this.scene.add(this.root); this.t = 0; this.wide = o.wide ?? 2.9; this.mistAir = o.mist; this.sunDir = new THREE.Vector3(...o.sun.dir).normalize(); this.near = lay(o.from - 90, o.to + 270); this.swayers = []; this.far = [];
+  constructor(g, o, soft) {
+    this.g = g; this.o = o; this.from = o.from; this.to = o.to; this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(0xffffff, 1, 10000); this.root = new THREE.Group(); this.scene.add(this.root); this.t = 0; this.wide = o.wide ?? 2.9; this.mistAir = o.mist; this.sunDir = new THREE.Vector3(...o.sun.dir).normalize(); this.near = soft ? null : lay(o.from - 90, o.to + 270); this.swayers = []; this.far = [];
     const L = (this.light = new SunLight(new THREE.Color(...o.sun.color), o.sun.power)); L.position.copy(this.sunDir); L.castShadow = true; { const m = Math.min(o.sun.map ?? 2048, g.lean > 1 ? 1024 : 2048); L.shadow.mapSize.set(m, m); } L.shadow.camera.far = o.sun.reach ?? 130; L.shadow.bias = -0.0002; L.shadow.normalBias = 0.014; L.shadow.radius = 2; this.scene.add(L);
-    this.air(null); this.sky(o.sky);
+    this.air(null); this.sky(o.sky); if (!soft) this.shine();
   }
+  /** the same world, made in small bites while he rides through another one */
+  static async make(g, o) { const w = new this(g, o, true); w.near = await softly(o.from - 90, o.to + 270); if (o.sky.map) await upload(g.renderer, [o.sky.map]); await ahead(g.renderer, w.glim); await bite(); w.shine(); await bite(); return w; }
+  /** the light its sky gives. The air belongs to all worlds together, so it is set again just before */
+  shine() { this.air(); this.scene.environment = pmrem(this.g.renderer).fromScene(this.glim, 0.02, 0.1, 100).texture; this.scene.environmentIntensity = this.o.env ?? 0.8; this.glim = null; }
   /** its air, set just before this world is drawn */
   air() { const a = this.o.air; U.uWorld.value = 2; U.uSunO.value.copy(this.sunDir); U.uHa.value.setRGB(...a.a); U.uHb.value.setRGB(...a.b); U.uHs.value.setRGB(...a.s); U.uHd.value.set(...a.d, this.root.position.y); U.uRim.value.setRGB(...(this.o.rim ?? [0.5, 0.4, 0.3])); U.uRimDir.value.copy(this.sunDir); }
   begin() { this.t = 0; }
@@ -40,7 +49,7 @@ export class World {
     const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { tSky: { value: o.map ?? null }, uSoft: { value: 0 }, uTime: U.uTime, uSunO: U.uSunO, uHa: U.uHa, uHb: U.uHb, uHs: U.uHs, uHd: U.uHd, uFlash: (this.uFlash = { value: 0 }) }, vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); gl_Position.z = gl_Position.w*0.999999; }',
       fragmentShader: `varying vec3 vD; uniform sampler2D tSky; uniform float uSoft, uTime, uFlash; uniform vec3 uSunO; ${NOISE} ${HAZE_G} void main(){ vec3 d = normalize(vD); ${photo_} float s = max(dot(d, uSunO), 0.0); ${o.glsl ?? ''} if (uSoft > 0.5) c = min(c, vec3(${(o.soft ?? 2.5).toFixed(2)})); c = mix(c, hazeG(d), exp(-max(d.y,0.0)*${(o.haze ?? 9).toFixed(1)})*${(o.fog ?? 0.85).toFixed(2)}); if (d.y < 0.0) c = hazeG(vec3(d.x,0.0,d.z)); gl_FragColor = vec4(c, 1.0); }` });
     const s = (this.dome = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 32), m)); s.frustumCulled = false; s.renderOrder = -10; s.layers.enable(1); this.scene.add(s);
-    const pm = new THREE.PMREMGenerator(this.g.renderer), tmp = new THREE.Scene(), dome = s.clone(); dome.material = m.clone(); for (const k in m.uniforms) dome.material.uniforms[k] = m.uniforms[k]; dome.material.uniforms.uSoft = { value: 1 }; dome.scale.setScalar(0.01); tmp.add(dome); const fl = new THREE.Mesh(new THREE.CircleGeometry(80, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...(this.o.floor ?? [0.1, 0.1, 0.1])), fog: false })); fl.position.y = -2; tmp.add(fl); this.scene.environment = pm.fromScene(tmp, 0.02, 0.1, 100).texture; this.scene.environmentIntensity = this.o.env ?? 0.8; pm.dispose();
+    const tmp = (this.glim = new THREE.Scene()), dome = s.clone(); dome.material = m.clone(); for (const k in m.uniforms) dome.material.uniforms[k] = m.uniforms[k]; dome.material.uniforms.uSoft = { value: 1 }; dome.scale.setScalar(0.01); tmp.add(dome); const fl = new THREE.Mesh(new THREE.CircleGeometry(80, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(...(this.o.floor ?? [0.1, 0.1, 0.1])), fog: false })); fl.position.y = -2; tmp.add(fl);
   }
   /** height of the ground above this world's level; each world gives rise(s) for the road and hills(x, z, n) beside it */
   h(x, z) { const n = this.near(x, z), r = this.rise ? this.rise(n.s, n.side) * (1 - smooth(18, 60, n.d)) : 0; return r + (this.hills ? this.hills(x, z, n) : 0); }
@@ -49,9 +58,9 @@ export class World {
     const near = this.near, nets = [[o.c0 ?? 1, 0, o.w0 ?? 17], [o.c1 ?? 5, (o.w0 ?? 17) - 4, o.w1 ?? 66], [o.c2 ?? 22, (o.w1 ?? 66) - 14, 1e9]], R = o.size ?? 900; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = this.from - 90; s <= this.to + 270; s += 6) { at(s, 0, p); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2; this.mid = [mx, mz];
     for (const [C, lo, hi] of nets) {
       const pad = hi > 1e5 ? R : hi + C * 2, X0 = Math.floor((Math.min(x0 - pad, hi > 1e5 ? mx - R : 1e9)) / C) * C, Z0 = Math.floor((Math.min(z0 - pad, hi > 1e5 ? mz - R : 1e9)) / C) * C, W = Math.ceil((Math.max(x1 + pad, hi > 1e5 ? mx + R : -1e9) - X0) / C), H = Math.ceil((Math.max(z1 + pad, hi > 1e5 ? mz + R : -1e9) - Z0) / C), B = 48;
-      for (let bj = 0; bj < H; bj += B) for (let bi = 0; bi < W; bi += B) {
+      for (let bj = 0; bj < H; bj += B) for (let bi = 0; bi < W; bi += B) { await bite();
         const P = [], N = [], A = [], I = [], ix = new Map(), v = (i, j) => { const k = j * 4096 + i; let n = ix.get(k); if (n !== undefined) return n; const x = X0 + i * C, z = Z0 + j * C, a = near(x, z), d = a.d, s = a.s, sd = a.side, y = this.h(x, z), e = Math.max(0.5, C * 0.5); q.set(this.h(x - e, z) - this.h(x + e, z), 2 * e, this.h(x, z - e) - this.h(x, z + e)).normalize(); n = P.length / 3; P.push(x, y - (lo > 0 && d < lo + C * 1.5 ? 0.02 + 0.03 * C : 0), z); N.push(q.x, q.y, q.z); A.push(clamp(sd, -80, 80), d > 900 ? -1 : s - this.from); ix.set(k, n); return n; };
-        for (let j = bj; j < Math.min(H, bj + B); j++) for (let i = bi; i < Math.min(W, bi + B); i++) { const d = near(X0 + (i + 0.5) * C, Z0 + (j + 0.5) * C).d; if (d < lo - C * 0.71 || d > hi + C * 0.71 && hi < 1e5) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), e = v(i + 1, j + 1); I.push(a, c, b, b, c, e); }
+        for (let j = bj; j < Math.min(H, bj + B); j++) { await bite(); for (let i = bi; i < Math.min(W, bi + B); i++) { const d = near(X0 + (i + 0.5) * C, Z0 + (j + 0.5) * C).d; if (d < lo - C * 0.71 || d > hi + C * 0.71 && hi < 1e5) continue; const a = v(i, j), b = v(i + 1, j), c = v(i, j + 1), e = v(i + 1, j + 1); I.push(a, c, b, b, c, e); } }
         if (!I.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aRoad', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = C < 9 && !!o.cast; m.layers.enable(1); m.userData.tile = true; this.root.add(m); await breathe();
       }
     }

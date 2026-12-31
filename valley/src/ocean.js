@@ -1,6 +1,7 @@
 // The second world: a planet covered by a hand's breadth of water, a black hole for a sun, and a wave as high as a cathedral.
 import { ahead } from './sky.js';
 import * as THREE from 'three';
+import { pmrem } from './breath.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { U, HAZE_O, photo, material } from './look.js';
 import { blackHole, HOLE } from './blackhole.js';
@@ -42,7 +43,7 @@ export class Ocean {
           c = mix(c, hazeO(d), clamp(exp(-max(d.y,0.0)*17.0)*0.97+0.02, 0.0, 1.0)); if (d.y < 0.0) c = hazeO(vec3(d.x,0.0,d.z)); if (uSoft > 0.5) c = min(c, vec3(9.0)); gl_FragColor = vec4(c,1.0); }` }));
     this.sky.frustumCulled = false; this.sky.renderOrder = -10; this.sky.layers.enable(1); S.add(this.sky); this.renderer = renderer; this.tStars = tStars;
     // light from this sky
-    const tmp = new THREE.Scene(), dome = this.sky.clone(); dome.material = this.sky.material.clone(); for (const k of ['tPath', 'tGas', 'tStars']) dome.material.uniforms[k].value = this.sky.material.uniforms[k].value; dome.material.uniforms.uSoft.value = 1; dome.scale.setScalar(0.01); tmp.add(dome); S.environmentIntensity = 3.4; this.light = async () => { await ahead(renderer, tmp); S.environment = new THREE.PMREMGenerator(renderer).fromScene(tmp, 0.03, 0.1, 100).texture; };
+    const tmp = new THREE.Scene(), dome = this.sky.clone(); dome.material = this.sky.material.clone(); for (const k of ['tPath', 'tGas', 'tStars']) dome.material.uniforms[k].value = this.sky.material.uniforms[k].value; dome.material.uniforms.uSoft.value = 1; dome.scale.setScalar(0.01); tmp.add(dome); S.environmentIntensity = 3.4; this.light = async () => { await ahead(renderer, tmp); S.environment = pmrem(renderer).fromScene(tmp, 0.03, 0.1, 100).texture; };
     this.sun = new THREE.DirectionalLight(new THREE.Color(1.0, 0.62, 0.34), 3.6); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1024, 1024); Object.assign(this.sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 90 }); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.02; S.add(this.sun, this.sun.target);
     this.fill = new THREE.DirectionalLight(new THREE.Color(0.40, 0.58, 1.0), 0.55); S.add(this.fill, this.fill.target);
     this.way = { at: lane, base: () => 0, ground: () => 0, roam: 170, road: false, soft: 0 };

@@ -1,6 +1,6 @@
 // The scrapyard at the last light: canyon walls of crushed cars, heaps of real scrap, and machines that sleep along the lane. One horn wakes the first; each wakes the next; together they lift what stands in the way.
 import * as THREE from 'three';
-import { World, soil, drift, Puffs, breathe, NOISE } from './base.js';
+import { World, bite, soil, drift, Puffs, breathe, NOISE } from './base.js';
 import { moreTextures, photo, tex } from '../look.js';
 import { at } from '../land.js';
 import { clamp, lerp, smooth, rng, vnoise } from '../noise.js';
@@ -49,7 +49,7 @@ const HEAP = { key: 'heap', uniforms: { uOff }, vertexPars: 'varying vec3 vWs;',
 export async function build(g, get) {
   const small = g.level > 1, [M] = await Promise.all([get(['scrap-heaps', 'scrap-wrecks', 'scrap-bots', 'scrap-bits', 'racer']), moreTextures(['path', 'path_n', 'path_r', 'mud', 'mud_n', 'asphalt', 'asphalt_n'])]); g.rider.bring('racer', M.racer);
   const sky = await new THREE.TextureLoader().loadAsync('tex/sky_scrap.webp'); sky.colorSpace = THREE.SRGBColorSpace; sky.flipY = false; sky.wrapS = THREE.RepeatWrapping; sky.anisotropy = 8;
-  const w = new Scrap(g, { from: FROM, to: TO, wide: 3.0, sun: { dir: [-0.955, 0.150, -0.300], color: [1.0, 0.60, 0.29], power: 8.6 }, env: 0.62, floor: [0.10, 0.075, 0.055], rim: [0.52, 0.29, 0.125],
+  const w = await Scrap.make(g, { from: FROM, to: TO, wide: 3.0, sun: { dir: [-0.955, 0.150, -0.300], color: [1.0, 0.60, 0.29], power: 8.6 }, env: 0.62, floor: [0.10, 0.075, 0.055], rim: [0.52, 0.29, 0.125],
     air: { a: [0.62, 0.40, 0.25], b: [0.19, 0.20, 0.25], s: [1.42, 0.75, 0.31], d: [0.0040, 0.040, 5.0] }, mist: { a: [0.17, 0.11, 0.07], s: [2.0, 1.08, 0.48], k: [0.010, 0.16, 0.05, 150] },
     sky: { map: sky, az: 215.9, k: 0.8, lift: 0.075, tint: [0.98, 0.72, 0.52], haze: 6.5, fog: 0.9, soft: 3.2, glsl: 'float da = atan(d.x,-d.z)-atan(uSunO.x,-uSunO.z); da -= 6.2831853*floor(da/6.2831853+0.5); vec2 o = vec2(da, d.y-0.075)/vec2(0.17,0.105); float oo = dot(o,o); c = mix(c, min(c, hazeG(d)*0.9+0.05), exp(-oo*oo)); c += vec3(1.0,0.66,0.34)*(smoothstep(0.99972,0.99990,s)*34.0+0.75*pow(s,260.0)+0.30*pow(s,28.0));' } });
   await breathe();

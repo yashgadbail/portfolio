@@ -49,29 +49,29 @@ export const cards = [
   card(projects[0], 'seed', ['valley', 95, 215], { kind: 'Project' }),
   card(projects[1], 'gauge', ['ocean', 440, 560], { kind: 'M.Sc. work, 2024 to 2026' }),
   { name: 'Career guidance', kind: 'For students', text: 'More than 200 students guided in software engineering and AI.', link: ['More on LinkedIn', IN], look: 'seed', at: ['valley', 965, 1085] },
-  { name: ngo.name, kind: 'NGO, Pune Lead', text: 'Education is a fundamental right. We help children get a fair shot at it.', link: ngo.link, look: 'seed', art: 'kite', at: ['valley', 1118, 1232] },   // a kite flies here
+  { name: ngo.name, kind: 'NGO, Pune Lead', text: 'Education is a fundamental right. We help children get a fair shot at it.', link: ngo.link, look: 'seed', art: 'kite', at: ['valley', 1106, 1199] },   // a kite flies here
   card(projects[2], 'page', ['desert', 1452, 1566], { kind: 'Project' }),
   card(projects[3], 'tag', ['jungle', 1890, 2005], { kind: 'For the visually impaired', name: 'Object Tracking', text: 'A camera tracks objects and describes the surroundings.' }),
   card(projects[4], 'plate', ['scrap', 2390, 2500], { kind: 'Project' }),
   card(products[1], 'plate', ['scrap', 2522, 2640], { kind: 'Product', text: 'A second brain for an organisation. Its answers cite the evidence.' }),
   card(projects[5], 'neon', ['city', 2850, 2965], { kind: 'Project' }),
-  { name: 'Consulting', kind: 'For AI companies', text: 'I advise companies that build with AI.', link: ['Write to me', MAIL], look: 'neon', at: ['city', 3030, 3140] },
+  { name: 'Consulting', kind: 'For AI companies', text: 'I advise companies that build with AI.', link: ['Write to me', MAIL], look: 'neon', at: ['city', 2752, 2838] },
   card(products[0], 'night', ['cinema', 3355, 3399], { kind: 'My biggest creation', text: 'AI agents that work as a pack and do real work for a business.', link: ['Open the studio', 'https://studio.mywolf.ai'] }),   // the pack has just answered
   { name: 'Get in touch', kind: 'Admit one', text: 'Open to research, collaborations and interesting problems.', link: ['Write to me', MAIL], look: 'ticket', at: ['cinema', 3404, 3458] },
-  { name: award.name, kind: 'Award, 2026', text: award.text, link: ['More on LinkedIn', IN], look: 'seed', art: 'rosette', at: ['valley', 3546, 3617] },   // beside the stage
-  { name: 'GATE 2024', kind: 'Qualified twice', text: 'Computer Science and IT, and Data Science and AI.', link: ['More on LinkedIn', IN], look: 'seed', at: ['valley', 3622, 3745] },
+  { name: award.name, kind: 'Award, 2026', text: award.text, link: ['More on LinkedIn', IN], look: 'seed', art: 'rosette', at: ['valley', 900, 960] },
+  { name: 'GATE 2024', kind: 'Qualified twice', text: 'Computer Science and IT, and Data Science and AI.', link: ['More on LinkedIn', IN], look: 'seed', at: ['valley', 3624, 3745] },
 ];
 /** [world, from metre, to metre, words] */
 export const lines = [
-  ['valley', 24, 98, 'Every good story starts somewhere ordinary.'], ['valley', 268, 334, 'Keep pedalling. The road is about to change.'],
-  ['ocean', 352, 400, 'An ocean planet, one hand deep.'], ['ocean', 590, 660, 'That is not a mountain range.'], ['ocean', 700, 780, 'Faster.'],
-  ['valley', 836, 890, 'And back home, in blossom.'], ['valley', 1190, 1240, 'Somebody wants to race.'], ['valley', 1252, 1289, 'The road is changing again.'],
-  ['desert', 1306, 1360, 'Somewhere red, far from the sun.'], ['desert', 1468, 1520, 'Noon. The ship leaves without you.'], ['desert', 1716, 1766, 'Hold on to the wheel.'],
-  ['jungle', 1786, 1840, 'Warm rain. Something large is breathing.'], ['jungle', 2200, 2254, 'Drive. Do not look back.'],
-  ['scrap', 2276, 2325, 'A yard full of machines nobody switched off.'], ['scrap', 2668, 2714, 'They remember you now.'],
-  ['city', 2736, 2790, 'Rain on every window. The street starts to bend.'], ['city', 3140, 3194, 'Straight up. Keep driving.'],
-  ['cinema', 3250, 3284, 'Some nights you hear them before you see them.'], ['cinema', 3331, 3348, 'One calls. The whole pack answers.'],
-  ['valley', 3560, 3610, 'Home. The sunflowers are still here.'],
+  ['valley', 24, 98, 'Every good story starts somewhere ordinary.'], ['valley', 224, 261, 'Keep pedalling. The road is about to change.'],
+  ['ocean', 433, 478, 'An ocean planet, one hand deep.'], ['ocean', 590, 660, 'That is not a mountain range.'], ['ocean', 640, 678, 'Faster.'],
+  ['valley', 858, 935, 'And back home, in blossom.'], ['valley', 1164, 1200, 'The horses heard it first.'], ['valley', 1252, 1289, 'The road is changing again.'],
+  ['desert', 1320, 1384, 'Somewhere red, far from the sun.'], ['desert', 1396, 1431, 'Noon. The ship leaves without you.'], ['desert', 1586, 1631, 'Hold on to the wheel.'],
+  ['jungle', 1840, 1886, 'Warm rain. Something large is breathing.'], ['jungle', 2090, 2137, 'Drive. Do not look back.'],
+  ['scrap', 2290, 2362, 'A yard full of machines nobody switched off.'], ['scrap', 2536, 2581, 'They remember you now.'],
+  ['city', 2750, 2806, 'Rain on every window. The street starts to bend.'], ['city', 3020, 3068, 'Straight up. Keep driving.'],
+  ['cinema', 3250, 3284, 'Some nights you hear them before you see them.'], ['cinema', 3343, 3382, 'One calls. The whole pack answers.'],
+  ['valley', 3626, 3672, 'Home. The sunflowers are still here.'],
 ];
 /** how to ride: [what, keyboard, touch]; an empty string leaves the line out for that kind of input */
 export const controls = [

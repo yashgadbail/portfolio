@@ -257,7 +257,7 @@ export class Beasts {
     // ---- what is on its mind
     if (h.mood === 'graze' && ((D < 50 - h.i * 2.5 && r.v > 0.8) || D < 13)) { h.mood = 'notice'; h.wait = PLACE[h.i][0] * 0.9 + rnd(0, 0.35); }
     else if (h.mood === 'notice' && h.wait < 0) { h.mood = 'look'; h.wait = rnd(5, 9); }
-    if (h.mood === 'look' && !this.since && r.v > 2.6 && D < 27 && (closing > 0.8 || r.v > 5)) { this.since = 0.001; for (const o of this.herd) if (hypot(o.x - r.x, o.z - r.z) < 70) { o.mood = 'off'; o.wait = PLACE[o.i][0] * 0.55; } const px = -r.uz, pz = r.ux; let q = 0; for (const o of this.herd) q += (o.x - r.x) * px + (o.z - r.z) * pz; this.side = q < 0 ? -1 : 1; }
+    if (h.mood === 'look' && !this.since && r.v > 2.6 && D < (this.fear?.() ? 46 : 27) && (closing > 0.8 || r.v > 5)) { this.since = 0.001; this.bolt = !!this.fear?.(); for (const o of this.herd) if (hypot(o.x - r.x, o.z - r.z) < 70) { o.mood = 'off'; o.wait = PLACE[o.i][0] * 0.55; } const px = -r.uz, pz = r.ux; let q = 0; for (const o of this.herd) q += (o.x - r.x) * px + (o.z - r.z) * pz; this.side = q < 0 ? -1 : 1; }
     if (h.mood === 'off' && h.wait < 0) { h.mood = 'run'; h.wait = 24; }
     if ((h.mood === 'run' && (h.wait < 0 || (r.v < 2.0 && r.still > 0.4) || D > 62 || h.stuck > 0.7)) ) { h.mood = 'ease'; h.wait = 9; h.stuck = 0; this.rest(h); }
     // he comes too close: they give way, calmly when he is calm
@@ -271,7 +271,7 @@ export class Beasts {
     else if (h.mood === 'look') { alert = 1; want.v = 0; h.relax = -1; const a = turnOf(atan2(rx, rz) - h.yaw); look = clamp(a, -1.15, 1.15); if (abs(a) > 1.5 && D < 40) { want.v = 0.6; wx = rx; wz = rz; go = true; } }
     else if (h.mood === 'off') { alert = 1; want.v = 1.5; wx = r.ux; wz = r.uz; go = true; }
     else if (h.mood === 'run') {
-      const side = PLACE[h.i][1], lead = PLACE[h.i][2], S = this.side, nx = -r.uz * S, nz = r.ux * S, along = -(rx * r.ux + rz * r.uz), e = lead - along, L = 8 + h.v * 1.9; wx = rx + r.ux * (lead + L) + nx * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); wz = rz + r.uz * (lead + L) + nz * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); if (along > lead - 6) { wx = wx * 0.5 + r.ux * L; wz = wz * 0.5 + r.uz * L; } want.v = clamp(r.v + e * 0.45, 3.2, 13.5) * lerp(0.45, 1, smooth(0.5, 3.5, h.open)); go = true; h.stuck = h.open < 1.3 ? (h.stuck ?? 0) + dt : max(0, (h.stuck ?? 0) - dt); alert = 0.3;
+      const side = PLACE[h.i][1], lead = PLACE[h.i][2], S = this.side, nx = -r.uz * S, nz = r.ux * S, along = -(rx * r.ux + rz * r.uz), e = lead - along, L = 8 + h.v * 1.9; wx = rx + r.ux * (lead + L) + nx * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); wz = rz + r.uz * (lead + L) + nz * (side + 1.2 * sin(this.t * 0.4 + h.i * 2)); if (along > lead - 6) { wx = wx * 0.5 + r.ux * L; wz = wz * 0.5 + r.uz * L; } want.v = clamp(this.bolt ? 12.5 - h.i * 0.4 : r.v + e * 0.45, 3.2, 13.5) * lerp(0.45, 1, smooth(0.5, 3.5, h.open)); go = true; h.stuck = h.open < 1.3 ? (h.stuck ?? 0) + dt : max(0, (h.stuck ?? 0) - dt); alert = 0.3;
     } else if (h.mood === 'yield') { const k = 1 / max(D, 0.1), c = r.v > 0.6 ? (rx * r.uz - rz * r.ux > 0 ? 1 : -1) * 0.9 : 0; wx = -rx * k - r.uz * c; wz = -rz * k + r.ux * c; want.v = clamp(1.3 + r.v * 0.75 + (8 - D) * 0.35, 1.3, 9); go = true; alert = 0.6; }
     else { const d = hypot(h.tx - h.x, h.tz - h.z); wx = h.tx - h.x; wz = h.tz - h.z; want.v = h.mood === 'home' ? (d > 45 ? 3.2 : 1.4) : clamp(min(h.v, d * 0.32 + 0.9) - 0.15, 1.2, 8); go = true; }
     // nobody rides through a horse, and no horse walks through another one, a tree or into the lake

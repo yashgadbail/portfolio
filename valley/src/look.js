@@ -1,5 +1,6 @@
 // The common look: one sun, one haze, one wind. Every material in the valley goes through paint(), so nothing can fall out of the picture.
 import * as THREE from 'three';
+import { rest } from './breath.js';
 
 export const SUN = new THREE.Vector3(-0.74, 0.44, 0.42).normalize();        // over the rider's left shoulder at the start
 export const U = {
@@ -68,7 +69,7 @@ export async function upload(renderer, list) {
   for (const [source, L] of by) {
     const img = source.data; let bmp = null;
     if (typeof HTMLImageElement !== 'undefined' && img instanceof HTMLImageElement && /^http/.test(img.src)) { try { const blob = await (await fetch(img.src, { cache: 'force-cache' })).blob(); if (!(APPLE && await seeThrough(blob))) bmp = await createImageBitmap(blob, { imageOrientation: L[0].flipY ? 'flipY' : 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { bmp = null; } }
-    for (const t of L) { if (bmp) source.data = bmp; renderer.initTexture(t); source.data = img; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); }
+    for (const t of L) { await rest(); if (bmp) source.data = bmp; renderer.initTexture(t); source.data = img; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); }
     bmp?.close();
   }
 }

@@ -49,6 +49,10 @@ export class Crossing {
   get seen() { return !!this.now && (this.now.t >= 0 || this.gl > 0); }
   get next() { return this.now?.to; }
   shows(w) { return this.here === w || this.now?.to === w; }
+  /** whether a picture of this world is wanted right now: the next one is seen in its bursts and once the hole is open, and in between nobody needs it */
+  drawn(w) { return this.here === w || this.now?.to === w && (this.seen || this.g.post.thrift === false); }
+  /** for how many metres around the eye the hole has taken all of the old world: the hole's edge, however torn, is never nearer to its middle than R/1.28 */
+  get bare() { return this.now && this.gl === 0 && this.style === 0 && this.g.post.thrift !== false ? this.r * 0.78 - this.g.camera.position.distanceTo(this.c) : 0; }
   /** the metre at which the stretch he is on ends */
   ends() { const i = this.leg, n = WAY[(i + 1) % WAY.length]; return WAY[i][0] === this.here && this.g.rider.dir > 0 ? n[1] || TRIP : 1e9; }
   /** which stretch of the way he is on */
@@ -79,11 +83,12 @@ export class Crossing {
     }
     r.limit = slow; this.dip = dip;
     if (this.now) {
-      const n = this.now, t0 = n.t; n.t += dt; const t = n.t; if (t0 < 0) { if (t >= 0) this.spot(n); else GLITCH.forEach(([at, len, much], i) => { if (t < at || t >= at + len) return; this.gl = much; if (n.burst !== i) { n.burst = i; g.sound?.cue?.('glitch', { n: i }); } }); } r.flash = this.gl > 0; const A = this.info[n.from], B = this.info[n.to]; if (n.free) this.c.copy(n.free); else { r.way.at(n.s, r.side * 0.8, this.c); this.c.y = r.way.ground(this.c.x, this.c.z, n.s, r.side * 0.8); } this.c.lerp(r.root.position, smooth(1.0, 2.4, t)); this.c.y += 0.25;
+      const n = this.now, t0 = n.t; n.t += dt; const t = n.t; if (t0 < 0) { if (t >= 0) this.spot(n); else GLITCH.forEach(([at, len, much], i) => { if (t < at || t >= at + len) return; this.gl = much; if (n.burst !== i) { n.burst = i; g.sound?.cue?.('glitch', { n: i }); } }); } r.flash = this.gl > 0; if (r.next) r.next.g.rotation.z = r.flash ? r.leanA * (1 - (r.next.o.lean ?? 1) / (r.ride.o.lean ?? 1)) : 0; const A = this.info[n.from], B = this.info[n.to]; if (n.free) this.c.copy(n.free); else { r.way.at(n.s, r.side * 0.8, this.c); this.c.y = r.way.ground(this.c.x, this.c.z, n.s, r.side * 0.8); } this.c.lerp(r.root.position, smooth(1.0, 2.4, t)); this.c.y += 0.25;
       this.r = Math.max(0, 0.30 * (Math.exp(1.78 * t) - 1)); const m = this.gl > 0 ? 0.9999 : smooth(1.0, 2.7, t); r.morph = A.suit === B.suit ? B.suit : B.suit ? m : 1 - m; if (n.dress) U.uDress.value = m; const fa = this.flat(n.from), fb = this.flat(n.to), w = smooth(0.9, 2.0, t); this.wet = lerp(fa, fb, w); r.shift(m);
       const rb = this.worlds[n.to]?.rise; r.wide = lerp(this.worlds[n.from]?.wide ?? 2.9, this.worlds[n.to]?.wide ?? 2.9, w);
-      if (t >= LAST) { const b = n.b; this.worlds[n.from]?.leave?.(); this.here = n.to; g.carry?.(this.T, this.turnY); r.way = b.way; r.place(b.s, b.side, b.dir); this.leg = b.leg ?? this.leg; this.now = null; r.morph = B.suit; r.mount(r.next?.name ?? r.ride.name); U.uDress.value = 0; U.uClothA.value.copy(U.uClothB.value); this.wet = fb; r.rise = rb ?? null; this.since = 0; g.camera.updateMatrixWorld(); this.arrived?.(n.to); }
+      if (t >= LAST) { const b = n.b; this.worlds[n.from]?.leave?.(); this.here = n.to; g.carry?.(this.T, this.turnY); r.way = b.way; r.place(b.s, b.side, b.dir); this.leg = b.leg ?? this.leg; this.now = null; r.morph = B.suit; r.mount(r.next?.name ?? r.ride.name); U.uDress.value = 0; U.uClothA.value.copy(U.uClothB.value); this.wet = fb; r.rise = rb ?? null; this.since = 0; g.camera.updateMatrixWorld(); this.arrived?.(n.to, b.aim !== undefined, n.from); }
     }
+    { const s = this.seen; if (s && !this.was) { const w = this.worlds[this.now.to]; if (w) w.skip = true; else g.mirror = 9; } this.was = s; }          // it comes into sight: its mirror has to be drawn at once
     r.wet = this.wet;
   }
   /** sets the lens for the world we are in, half way through a crossing for the one we are going to */

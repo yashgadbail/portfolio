@@ -56,6 +56,8 @@ export class Post {
         else if (style < 4.5){ rag = n3(d*2.3+vec3(0.0,uT*0.5,0.0))*0.75+n3(d*5.0-uT*0.35)*0.25; rag = smoothstep(0.15,0.85,rag); }                   // it runs like water
         else { vec3 c = floor(d*13.0), f = fract(d*13.0)-0.5-0.3*(vec3(h31(c),h31(c+5.0),h31(c+9.0))-0.5); rag = n3(d*3.0+uT*0.2)*0.55+0.75*smoothstep(0.15,0.62,length(f)); }          // petals
         return l*(0.72+0.56*rag)-uR; }
+      // thirty widths of the edge away nothing of it can be seen: there it is enough to know on which side a point lies
+      float front(vec3 P, float w){ if (style < 0.5){ float l = length(P-uC); if (l*0.72-uR > w*30.0) return l*0.72-uR; if (l*1.28-uR < -w*30.0) return l*1.28-uR; } return field(P); }
       float h21(vec2 p){ return fract(sin(dot(p, vec2(41.31,289.17))+gs*17.13)*43758.5453); }
       // the next world breaks through: slices and blocks of it, pushed aside, with the colours pulled apart
       vec3 burst(){ float n1 = h21(vec2(floor(vU.y*6.0+h21(vec2(1.0,2.0))*3.0), 1.0)), n2 = h21(vec2(floor(vU.y*27.0), 2.0)), n3b = h21(vec2(floor(vU.y*90.0), 3.0)); vec2 q = vec2(floor(vU.x*5.0+n1*4.0), floor(vU.y*13.0)); float blk = h21(q);
@@ -63,10 +65,10 @@ export class Post {
         vec2 uv = (vU-0.5)*(1.0-0.030*gl)+0.5+vec2(push, 0.0), R = clamp(uv+vec2(sp,0.0),0.0,1.0), G = clamp(uv,0.0,1.0), B = clamp(uv-vec2(sp,0.0),0.0,1.0);
         vec3 c = nx ? vec3(texture2D(tB,R).r, texture2D(tB,G).g, texture2D(tB,B).b) : vec3(texture2D(tA,R).r, texture2D(tA,G).g, texture2D(tA,B).b); return min(c, vec3(9.0)); }
       void main(){ if (gl > 0.0){ gl_FragColor = vec4(burst(), 1.0); return; } vec3 r = vec3((vU*2.0-1.0)*lens.zw, -1.0), rd = view*r; float k = length(rd); vec3 dir = rd/k; float far = mix(900.0, 7200.0, pow(clamp(dir.y*1.4,0.0,1.0), 0.65)); if (dir.y < 0.0) far = 900.0;
-        float la = min(lin(dA,vU)*k, far), lb = min(lin(dB,vU)*k, far); float fa = field(eye+dir*la), fb = field(eye+dir*lb); bool nxt = fa < 0.0 || (fb < 0.0 && lb < la);
-        float e = nxt ? (fb > 0.0 ? -fa : -fb) : fa; float w = 0.03+0.017*min(uR, 60.0)+0.006*uR; vec2 uv = vU; if (style > 3.5 && style < 4.5){ float s0 = exp(-max(e,0.0)/(w*2.6)); vec2 g = vec2(dFdx(e), dFdy(e)); uv += normalize(g+1e-6)*s0*s0*(nxt ? -0.060 : 0.022); }
+        float la = min(lin(dA,vU)*k, far), lb = min(lin(dB,vU)*k, far), w = 0.03+0.017*min(uR, 60.0)+0.006*uR; float fa = front(eye+dir*la, w), fb = front(eye+dir*lb, w); bool nxt = fa < 0.0 || (fb < 0.0 && lb < la);
+        float e = nxt ? (fb > 0.0 ? -fa : -fb) : fa; vec2 uv = vU; if (style > 3.5 && style < 4.5){ float s0 = exp(-max(e,0.0)/(w*2.6)); vec2 g = vec2(dFdx(e), dFdy(e)); uv += normalize(g+1e-6)*s0*s0*(nxt ? -0.060 : 0.022); }
         vec3 a = texture2D(tA,uv).rgb, b = texture2D(tB,uv).rgb; vec3 c = nxt ? b : a; float g = exp(-max(e,0.0)/w), core = exp(-max(e,0.0)/(w*0.16));
-        vec3 P = eye+dir*(nxt?lb:la); float em = smoothstep(0.86,0.97,n3(P*(22.0/(0.5+uR*0.05))+vec3(0.0,-uT*3.5,0.0)))*exp(-abs(e)/(w*2.2));
+        vec3 P = eye+dir*(nxt?lb:la); float em = abs(e) > w*30.0 ? 0.0 : smoothstep(0.86,0.97,n3(P*(22.0/(0.5+uR*0.05))+vec3(0.0,-uT*3.5,0.0)))*exp(-abs(e)/(w*2.2));
         vec3 hot = nxt ? edge : mix(vec3(5.2,1.7,0.28), edge, 0.25);
         if (style < 0.5){ if (!nxt) c *= mix(1.0, 0.10, smoothstep(0.0,0.9,g)*0.85); c += hot*(core*1.1+g*g*(nxt ? 0.16 : 0.07)+em*1.2); }
         else if (style < 1.5){ float gr = smoothstep(0.55,0.80,n3(P*(60.0/(0.6+uR*0.06))+vec3(uT*9.0,0.0,uT*3.0))); float veil = exp(-abs(e)/(w*3.2)); c = mix(c, edge*(0.10+0.10*gr), veil*(0.55+0.45*gr)); c += edge*core*0.16; }
@@ -76,6 +78,20 @@ export class Post {
         else { float cr = exp(-max(e,0.0)/(w*0.30)); c = mix(c, edge*0.42*(0.7+0.6*n3(P*3.0)), cr*0.75); c += edge*(em*1.3+g*g*0.05); }
         gl_FragColor = vec4(c,1.0); }`,
       { tA: { value: null }, dA: { value: null }, tB: { value: null }, dB: { value: null }, lens: { value: new THREE.Vector4() }, view: { value: new THREE.Matrix3() }, eye: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 0 }, uT: { value: 0 }, style: { value: 0 }, gl: { value: 0 }, gs: { value: 0 }, edge: { value: new THREE.Vector3(1, 1, 1) } });
+    // While two worlds are drawn, each only where the hole lets it be seen. This is drawn first and leaves a depth behind: nothing beyond it is painted. It knows the hole only roughly (its edge lies between R/1.28 and R/0.72) and gives way wherever it is not sure.
+    //   inner 0: the next world, seen from outside. Shut where the ray passes the hole by; otherwise open as far as the hole reaches, or as this world lets one see
+    //   inner 1: this world, seen by an eye that is in the hole itself. Shut wherever the next world's surface lies in the hole, for then so does everything before it. Only at the rim of a fast picture it stays open: there the depth of this world says what rushes past (see `speed` below)
+    //   Its colour is that of this world: a point at the rim of something that stands in the hole is half that thing and half what is behind it
+    this.veil = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)), new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, toneMapped: false, vertexShader: 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: /* glsl */`precision highp float; precision highp int; precision highp sampler2D; uniform sampler2D tD, tC; uniform vec4 lens; uniform mat3 view; uniform vec3 eye, uC; uniform float uR, inner, rush; out vec4 o;
+      float deep(float z){ return (lens.y-lens.x*lens.y/max(z, lens.x))/(lens.y-lens.x); }
+      void main(){ ivec2 at = ivec2(gl_FragCoord.xy); o = inner > 0.5 ? vec4(0.0, 0.0, 0.0, 1.0) : texelFetch(tC, at, 0); vec2 u = gl_FragCoord.xy/vec2(textureSize(tD, 0)); float d = texelFetch(tD, at, 0).r; vec3 rd = view*vec3((u*2.0-1.0)*lens.zw, -1.0); float k = length(rd); vec3 dir = rd/k; float far = dir.y < 0.0 ? 900.0 : mix(900.0, 7200.0, pow(clamp(dir.y*1.4,0.0,1.0), 0.65));
+        float t = min(d > 0.9999995 ? 1e6 : lens.x*lens.y/(lens.y-(lens.y-lens.x)*d)*k, far), l = length(eye+dir*t-uC);
+        if (inner > 0.5){ gl_FragDepth = l*1.28 < uR*0.998-0.02 && !(rush > 0.001 && dir.y > -0.02 && length(u-0.5) > 0.319) ? 0.0 : 1.0; return; }
+        if (l*0.72 < uR*1.002+0.02){ gl_FragDepth = 1.0; return; }
+        vec3 c = uC-eye; float b = dot(c, dir), r = (uR*1.002+0.02)/0.72, h = r*r-dot(c, c)+b*b, far2 = b+sqrt(max(h, 0.0)); gl_FragDepth = h < 0.0 || far2 < 0.0 ? 0.0 : deep(min(t*1.0002+t*t*1e-6, far2)/k+0.01); }`,
+      uniforms: { tD: { value: null }, tC: { value: null }, lens: { value: new THREE.Vector4() }, view: { value: new THREE.Matrix3() }, eye: { value: new THREE.Vector3() }, uC: { value: new THREE.Vector3() }, uR: { value: 0 }, inner: { value: 0 }, rush: { value: 0 } } }));
+    this.veil.frustumCulled = false; this.veil.renderOrder = -1e9;
     // mist with a real depth to it: a ray through drifting density, lit from the side of the sun
     this.fog = mk(/* glsl */`varying vec2 vU; uniform sampler2D tD; uniform vec4 lens; uniform mat3 view; uniform vec3 eye, sunW; uniform float mode, uT, ground; uniform vec3 airA, airS; uniform vec4 airK;
       float h31(vec3 p){ p = fract(p*vec3(0.1031,0.1030,0.0973)); p += dot(p, p.yxz+33.33); return fract((p.x+p.y)*p.z); }
@@ -94,13 +110,14 @@ export class Post {
   size(w, h) {
     [this.main, this.sh, this.a0, this.a1, this.two, this.mix, this.f0, ...(this.mips ?? [])].forEach((t) => t?.dispose()); this.w = w; this.h = h; const o = { type: THREE.HalfFloatType, depthBuffer: false };
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.samples }); this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.sh = new THREE.WebGLRenderTarget(w >> 2, h >> 2, o);
-    this.two = this.mix = null; this.f0 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
+    const both = this.two; this.two = this.mix = null; if (both) this.pair(); this.f0 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
     this.a0 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o); this.a1 = new THREE.WebGLRenderTarget(w >> 1, h >> 1, o);
     this.mips = [1, 2, 3, 4, 5, 6].map((i) => new THREE.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), o)); this.out.uniforms.px.value.set(1 / w, 1 / h);
   }
   /** all picture passes are compiled in the background, the burning edge above all: it alone takes the driver seconds */
   prepare() {
     const r = this.r, was = this.quad.material, to = r.getRenderTarget(), t0 = performance.now(), L = []; for (const k of ['tear', 'down', 'up', 'shaft', 'fog', 'ao', 'soft', 'out']) { this.quad.material = this[k]; r.setRenderTarget(k === 'out' ? null : this.a0); L.push(r.compileAsync(this.sc, this.cam).then(() => (window.__log ??= []).push(['  pass ' + k, Math.round(performance.now() - t0)]))); }
+    { const s = new THREE.Scene(); s.add(this.veil); r.setRenderTarget(this.a0); L.push(r.compileAsync(s, this.cam)); s.remove(this.veil); }
     this.quad.material = was; r.setRenderTarget(to); return Promise.all(L);
   }
   /** draws one hidden crossing, so the real one does not stutter */
@@ -110,21 +127,31 @@ export class Post {
       n = 0; r.render = (s, c) => { if (s === sc ? k === 0 : n++ === k) own.call(r, s, c); };
       try { this.hidden = true; x.start(to, 0); x.now.t = t; step(1e-4); } finally { r.render = own; this.hidden = false; x.put(back); }
       await new Promise((q) => requestAnimationFrame(() => setTimeout(q, 24))); } }
+  /** room for the second world. Once it was needed, a new size brings it along at once, and not in the first picture of a world change */
+  pair() { this.two = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: this.samples }); this.two.depthTexture = new THREE.DepthTexture(this.w, this.h, THREE.UnsignedIntType); this.mix = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, depthBuffer: false }); this.r.initRenderTarget(this.two); this.r.initRenderTarget(this.mix); }
   pass(m, target) { this.quad.material = m; this.r.setRenderTarget(target); this.r.render(this.sc, this.cam); }
+  /** one world into its picture; veiled: only what the veil lets through */
+  world(target, view, cam, veiled) { const r = this.r; r.setRenderTarget(target); view.begin(); if (veiled) view.scene.add(this.veil); try { r.render(view.scene, cam); } finally { if (veiled) view.scene.remove(this.veil); } }
+  look(cam, front, from, inner) { const u = this.veil.material.uniforms, th = Math.tan(cam.fov * Math.PI / 360); u.tD.value = from.depthTexture; u.tC.value = from.texture; u.lens.value.set(cam.near, cam.far, th * cam.aspect, th); u.view.value.setFromMatrix4(cam.matrixWorld); u.eye.value.copy(cam.position); u.uC.value.copy(front.c); u.uR.value = front.r; u.inner.value = inner; u.rush.value = this.out.uniforms.speed.value.x; }
   /** view: { scene, begin() } — begin() sets that world's air and brings the rider in */
   draw(view, cam, t, next, front) {
-    const r = this.r; let src = this.main; r.setRenderTarget(this.main); r.clear(); view.begin(); r.render(view.scene, cam);
+    const r = this.r, o = this.out.uniforms; let src = this.main;
+    // which of the two is drawn first, and whole: outside the hole this world, inside it the next one. The other one then only where it can be seen
+    const thrift = !!next && this.thrift !== false && front.gl === 0 && front.style === 0, away = next ? cam.position.distanceTo(front.c) : 0, inside = thrift && o.ink.value < 1e-3 && (away + cam.near * 3) * 1.28 < front.r * 0.99 - 0.1;
+    if (!inside) this.world(this.main, view, cam);
     if (next) {
-      if (!this.two) { this.two = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, samples: this.samples }); this.two.depthTexture = new THREE.DepthTexture(this.w, this.h, THREE.UnsignedIntType); this.mix = new THREE.WebGLRenderTarget(this.w, this.h, { type: THREE.HalfFloatType, depthBuffer: false }); }
-      front.over(); r.setRenderTarget(this.two); r.clear(); next.begin(); r.render(next.scene, cam); front.back(); r.autoClear = false;
-      const m = this.tear.uniforms, th = Math.tan(cam.fov * Math.PI / 360); m.tA.value = this.main.texture; m.dA.value = this.main.depthTexture; m.tB.value = this.two.texture; m.dB.value = this.two.depthTexture; m.lens.value.set(cam.near, cam.far, th * cam.aspect, th); m.view.value.setFromMatrix4(cam.matrixWorld); m.eye.value.copy(cam.position); m.uC.value.copy(front.c); m.uR.value = front.r; m.uT.value = t % 100; m.style.value = front.style; m.gl.value = front.gl; m.gs.value = Math.floor(t * 24) % 97; m.edge.value.copy(front.edge); this.pass(this.tear, this.mix); src = this.mix;
+      if (!this.two) this.pair();
+      const outside = thrift && !inside; if (outside) this.look(cam, front, this.main, 0);
+      front.over(); this.world(this.two, next, cam, outside); front.back();
+      if (inside) { this.look(cam, front, this.two, 1); const auto = r.shadowMap.autoUpdate; if (front.bare > 150) r.shadowMap.autoUpdate = false; this.world(this.main, view, cam, true); r.shadowMap.autoUpdate = auto; front.over(); next.begin(); front.back(); }
+      r.autoClear = false; const m = this.tear.uniforms, th = Math.tan(cam.fov * Math.PI / 360); m.tA.value = this.main.texture; m.dA.value = this.main.depthTexture; m.tB.value = this.two.texture; m.dB.value = this.two.depthTexture; m.lens.value.set(cam.near, cam.far, th * cam.aspect, th); m.view.value.setFromMatrix4(cam.matrixWorld); m.eye.value.copy(cam.position); m.uC.value.copy(front.c); m.uR.value = front.r; m.uT.value = t % 100; m.style.value = front.style; m.gl.value = front.gl; m.gs.value = Math.floor(t * 24) % 97; m.edge.value.copy(front.edge); this.pass(this.tear, this.mix); src = this.mix;
     }
-    r.autoClear = false; const full = src;
+    r.autoClear = false; const full = src, ink = this.useAO && !(next && this.thrift !== false && o.ink.value <= 1.001e-4);
     const d = this.down.uniforms; this.mips.forEach((m, i) => { d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.first.value = i ? 0 : 1; this.pass(this.down, m); src = m; });
     const u = this.up.uniforms; for (let i = this.mips.length - 1; i > 0; i--) { u.t.value = this.mips[i].texture; u.px.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); this.pass(this.up, this.mips[i - 1]); }
-    this.v.copy(cam.position).addScaledVector(this.sun, 1000).project(cam); const s = this.shaft.uniforms, f = this.v.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(this.v.x, this.v.y) - 0.9) / 0.9) : 0; s.amt.value = next ? 0 : f * (this.shafts ?? 1); s.sun.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5); s.tD.value = this.main.depthTexture; s.tC.value = this.mips[0].texture; this.pass(this.shaft, this.sh);
+    this.v.copy(cam.position).addScaledVector(this.sun, 1000).project(cam); const s = this.shaft.uniforms, f = this.v.z < 1 ? Math.max(0, 1 - Math.max(0, Math.hypot(this.v.x, this.v.y) - 0.9) / 0.9) : 0; s.amt.value = next ? 0 : f * (this.shafts ?? 1); if (s.amt.value === 0 && this.thrift !== false) { if (!this.sh.dark) { r.setRenderTarget(this.sh); r.clear(); this.sh.dark = true; } } else { this.sh.dark = false; s.sun.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5); s.tD.value = this.main.depthTexture; s.tC.value = this.mips[0].texture; this.pass(this.shaft, this.sh); }
     const fk = this.useMist && !next ? this.mistK : 0; if (fk > 0.001) { const a = this.fog.uniforms, th = Math.tan(cam.fov * Math.PI / 360); a.tD.value = this.main.depthTexture; a.lens.value.set(cam.near, cam.far, th * cam.aspect, th); a.view.value.setFromMatrix4(cam.matrixWorld); a.eye.value.copy(cam.position); a.sunW.value.copy(this.sun); a.mode.value = this.mode ?? 0; if (this.air) { a.airA.value.setRGB(...this.air.a); a.airS.value.setRGB(...this.air.s); a.airK.value.set(...this.air.k); } a.uT.value = t % 2000; a.ground.value = this.ground; this.pass(this.fog, this.f0); }
-    if (this.useAO) { const a = this.ao.uniforms, th = Math.tan(cam.fov * Math.PI / 360); a.tD.value = this.main.depthTexture; a.lens.value.set(cam.near, cam.far, th * cam.aspect, th); a.px.value.set(1 / this.w, 1 / this.h); a.sunV.value.copy(this.sun).transformDirection(cam.matrixWorldInverse); this.pass(this.ao, this.a0); this.soft.uniforms.t.value = this.a0.texture; this.soft.uniforms.px.value.set(1 / this.a0.width, 1 / this.a0.height); this.pass(this.soft, this.a1); }
-    const o = this.out.uniforms; o.fogK.value = fk; o.tF.value = this.f0.texture; o.tA.value = this.a1.texture; o.tC.value = full.texture; o.tD.value = this.main.depthTexture; o.tB.value = this.mips[0].texture; o.tS.value = this.sh.texture; o.uT.value = t % 10; o.flash.value = this.flash ?? 0; this.pass(this.out, this.hidden ? this.a0 : null); r.autoClear = true;
+    if (ink) { const a = this.ao.uniforms, th = Math.tan(cam.fov * Math.PI / 360); a.tD.value = this.main.depthTexture; a.lens.value.set(cam.near, cam.far, th * cam.aspect, th); a.px.value.set(1 / this.w, 1 / this.h); a.sunV.value.copy(this.sun).transformDirection(cam.matrixWorldInverse); this.pass(this.ao, this.a0); this.soft.uniforms.t.value = this.a0.texture; this.soft.uniforms.px.value.set(1 / this.a0.width, 1 / this.a0.height); this.pass(this.soft, this.a1); }
+    if (this.useAO && !ink) o.ink.value = 0; o.fogK.value = fk; o.tF.value = this.f0.texture; o.tA.value = this.a1.texture; o.tC.value = full.texture; o.tD.value = this.main.depthTexture; o.tB.value = this.mips[0].texture; o.tS.value = this.sh.texture; o.uT.value = t % 10; o.flash.value = this.flash ?? 0; this.pass(this.out, this.hidden ? this.a0 : null); r.autoClear = true;
   }
 }

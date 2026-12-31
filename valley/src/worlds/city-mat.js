@@ -21,6 +21,8 @@ vec3 foldD(vec3 d, vec2 sc){ float f = dot(d.xz, uFt.xy), u = d.y; d.xz += uFt.x
 export function fold(p) { const o = C.uFo.value, f = C.uFt.value, a = (p.x - o.x) * f.x + (p.z - o.y) * f.y; if (a <= 0 || f.w < 1e-4) return p; const t = Math.min(a / f.z, f.w), s = Math.sin(t), c = Math.cos(t), e = a - f.z * t, h = p.y - o.z, X = f.z * s + e * c - s * h - a; p.x += f.x * X; p.z += f.y * X; p.y = o.z + f.z * (1 - c) + e * s + c * h; return p; }
 
 const VARY = 'varying vec3 vF, vLo, vNo; varying vec2 vRd, vRr; flat varying vec2 vInfo; flat varying vec4 vTint, vMore;';
+/** Numbers that are the same for a whole triangle (`flat`) are read from its last corner in WebGL, but from its first one in Direct3D and Metal, that is on Windows and on every Apple device. There the browser has to rebuild each triangle on its way, and that alone took half of the city's time. All corners agree here (see Ground.mesh), so the first one will do. This holds for the whole picture: whoever uses `flat` elsewhere must see to it that the corners agree, or that the first one is right */
+export function corners(gl) { const e = gl.getExtension('WEBGL_provoking_vertex'); if (e) e.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL); }
 const PLACE = `
 vec4 wp0 = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
@@ -51,8 +53,8 @@ export function city(m, o = {}) {
     s.fragmentShader = s.fragmentShader.replaceAll('( NUM_POINT_LIGHTS > 0 )', '( 0 > 1 )'); }; return m;
 }
 /** the dark under a car: the sky and the lamps do not reach there. it multiplies what lies below */
-export function under(many) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uFo: C.uFo, uFt: C.uFt }, vertexShader: `${FOLD} varying vec2 vQ; varying vec2 vH; void main(){ vQ = position.xz; vH = uv; vec4 p = vec4(position,1.0); ${many ? 'p = instanceMatrix*p;' : ''} p = modelMatrix*p; ${many ? 'p.xyz = foldP(p.xyz);' : ''} gl_Position = projectionMatrix*viewMatrix*p; }`,
-  fragmentShader: 'varying vec2 vQ; varying vec2 vH; void main(){ vec2 d = abs(vQ)-vH; float r = 0.42, e = length(max(d+r,0.0))+min(max(d.x+r,d.y+r),0.0)-r; float k = 1.0-0.90*smoothstep(0.34,-0.42,e); gl_FragColor = vec4(vec3(k),1.0); }' }); }
+export function under(many) { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uFo: C.uFo, uFt: C.uFt, uK: { value: 1 } }, vertexShader: `${FOLD} varying vec2 vQ; varying vec2 vH; void main(){ vQ = position.xz; vH = uv; vec4 p = vec4(position,1.0); ${many ? 'p = instanceMatrix*p;' : ''} p = modelMatrix*p; ${many ? 'p.xyz = foldP(p.xyz);' : ''} gl_Position = projectionMatrix*viewMatrix*p; }`,
+  fragmentShader: 'uniform float uK; varying vec2 vQ; varying vec2 vH; void main(){ vec2 d = abs(vQ)-vH; float r = 0.42, e = length(max(d+r,0.0))+min(max(d.x+r,d.y+r),0.0)-r; float k = 1.0-0.90*uK*smoothstep(0.34,-0.42,e); gl_FragColor = vec4(vec3(k),1.0); }' }); }
 /** a flat piece of ground as large as a car; uv carries half its size */
 export function pad(w, l, y = 0.012) { const g = new THREE.PlaneGeometry(w * 2 + 1, l * 2 + 1).rotateX(-Math.PI / 2).translate(0, y, 0); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, w, l); return g; }
 /** what throws a shadow bends as well */

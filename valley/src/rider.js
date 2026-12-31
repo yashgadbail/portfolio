@@ -19,13 +19,15 @@ const MORPH = { fragPars: 'uniform float uMorph, uDress; uniform vec3 uRider, uC
 
 // light goes a little way into skin and comes out red at the edge of the shadow; and the low sun draws a thin line around him
 const SKIN = `{ float sk = smoothstep(0.012, 0.05, diffuseColor.r-diffuseColor.g)*smoothstep(0.10, 0.22, diffuseColor.r)*smoothstep(0.16, 0.34, diffuseColor.g/(diffuseColor.r+1e-3))*smoothstep(0.80,0.62,diffuseColor.g/(diffuseColor.r+1e-3)); float nl = dot(geometryNormal, directLight.direction), wrap = saturate((nl+0.42)/1.42)-saturate(nl), thru = pow(saturate(dot(-geometryViewDir, directLight.direction)), 4.0)*saturate(0.5-nl);
-  reflectedLight.directDiffuse += directLight.color*BRDF_Lambert(diffuseColor.rgb)*vec3(1.0,0.42,0.28)*(wrap*0.42+thru*0.35)*sk; }`;
-const RIM = `{ vec3 rv = normalize(vViewPosition), rl = normalize((viewMatrix*vec4(uRimDir,0.0)).xyz); float fr = pow(1.0-saturate(dot(normal, rv)), 3.2); totalEmissiveRadiance += uRim*fr*(0.18+0.82*saturate(dot(normal, rl)*0.6+0.45))*(0.35+0.65*saturate(1.2-roughnessFactor*0.6)); }`;
+  reflectedLight.directDiffuse += directLight.color*BRDF_Lambert(diffuseColor.rgb)*vec3(1.0,0.50,0.38)*(wrap*0.30+thru*0.24)*sk; }`;
+/** in warm light his skin would turn red: a third of its colour goes towards an even tone. Hair and jacket are left alone */
+const TAN = `{ float gr = diffuseColor.g/(diffuseColor.r+1e-3), sk = smoothstep(0.012, 0.05, diffuseColor.r-diffuseColor.g)*smoothstep(0.10, 0.22, diffuseColor.r)*smoothstep(0.16, 0.34, gr)*smoothstep(0.80, 0.62, gr)*smoothstep(0.10, 0.20, diffuseColor.b/(diffuseColor.r+1e-3)); diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.30,0.59,0.11))*vec3(1.14,0.99,0.88), 0.36*sk); }`;
+const RIM = `{ vec3 rv = normalize(vViewPosition), rl = normalize((viewMatrix*vec4(uRimDir,0.0)).xyz); float fr = pow(1.0-saturate(dot(normal, rv)), 3.2)*smoothstep(0.9, 0.25, length(fwidth(normal))); totalEmissiveRadiance += uRim*fr*(0.18+0.82*saturate(dot(normal, rl)*0.6+0.45))*(0.35+0.65*saturate(1.2-roughnessFactor*0.6)); }`;
 /** somebody who can sit on this bicycle: any skeleton will do once its bones have our names */
 class Body {
   constructor(parent, model, o) {
     this.o = o; this.node = new THREE.Group(); this.node.add(model); parent.add(this.node); this.rig = new Rig(this.node, o.names); const g = this.rig;
-    model.traverse((x) => { if (!x.isMesh) return; x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.layers.enable(1); x.material = paint(x.material.clone(), { key: 'body' + o.suit, fragPars: MORPH.fragPars + ' uniform vec3 uRim, uRimDir;', color: MORPH.cut(o.suit) + (o.suit ? '' : WEAR) + (o.tone ?? ''), glow: MORPH.glow + RIM, light: o.suit ? '' : SKIN }); if (o.finish) o.finish(x.material); });
+    model.traverse((x) => { if (!x.isMesh) return; x.frustumCulled = false; x.castShadow = x.receiveShadow = true; x.layers.enable(1); x.material = paint(x.material.clone(), { key: 'body' + o.suit, fragPars: MORPH.fragPars + ' uniform vec3 uRim, uRimDir;', color: MORPH.cut(o.suit) + (o.suit ? '' : WEAR + TAN) + (o.tone ?? ''), glow: MORPH.glow + RIM, light: o.suit ? '' : SKIN }); if (o.finish) o.finish(x.material); });
     this.hand = ['L', 'R'].map((s, i) => {
       const k = i ? -1 : 1, h = g.b['hand' + s].p; let { A, D, off } = o.grip?.[i] ?? {};
       if (!A) {                                                         // fingers with bones: read the hand, then close it
@@ -95,11 +97,11 @@ export class Rider {
     if (turning) { pedal = 0.5; sprint = 0; brake = this.v > 3.4 ? 0.6 : 0; }
     const slope = this.grade, off = this.off, push = pedal * (sprint ? 5.2 : 3.0) / (1 + this.v * 0.10), drag = 0.055 * this.v + 0.0135 * this.v * this.v + off * W.soft * 0.17 * this.v;
     const v0 = this.v, rough0 = 1 - 0.28 * off * (W.road === false ? 0 : 1), legs = Math.max(pedal && slope > 0 ? Math.min(1.3, this.v) : 0, this.v + (push - drag - slope * (W.name === 'valley' ? 7.0 : 0) - brake * 7.5) * dt), go = (o) => { if (!o.speeds) return legs; const w = brake ? 0 : sprint ? o.speeds[2] : pedal > 0.9 ? o.speeds[1] : pedal > 0 ? (turning ? 3.2 : o.speeds[0]) : 0; return Math.max(0, this.v + clamp((w * (this.limit ?? 1) * rough0 - this.v) * 1.1, brake ? -11 : -4.5, 4.6) * dt); };
-    this.v = this.of(go); if (this.limit < 1) this.v = Math.min(this.v, damp(v0, this.limit * 8, 1.6, dt)); if (!pedal && this.v < 0.08) this.v = 0; if (this.stop) this.v = damp(this.v, 0, this.stop, dt); this.acc = damp(this.acc, (this.v - v0) / dt, 5, dt);
+    this.v = this.of(go); if (this.limit < 1) this.v = Math.min(this.v, damp(v0, this.limit * 8, 1.6, dt)); if (!pedal && this.v < 0.08) this.v = 0; const act = this.act; if (act) { this.v = act.v; this.rest = false; } if (this.stop) this.v = damp(this.v, 0, this.stop, dt); this.acc = damp(this.acc, (this.v - v0) / dt, 5, dt);
     this.steerA = damp(this.steerA, turning ? 0 : steer, 5, dt); this.idle = steer ? 0 : this.idle + dt; const h0 = this.heading; let lateral = 0, near = 1;
     if (!this.free) {
       // ---- on the line: it carries him along, he chooses the side
-      const D = this.dir; lateral = this.steerA * Math.min(this.ride.o.speeds ? 4.2 : 2.6, this.v * 0.42); this.side = clamp(this.side + D * lateral * dt, -this.wide, this.wide); this.s += D * this.v * dt; W.at(this.s, this.side, this.p); this.fix *= Math.exp(-3.2 * dt); this.heading = this.p.heading + (D < 0 ? Math.PI : 0) - Math.atan2(lateral, Math.max(1.5, this.v)) + this.fix;
+      const D = this.dir, side1 = this.side; lateral = this.steerA * Math.min(this.ride.o.speeds ? 4.2 : 2.6, this.v * 0.42); this.side = clamp(this.side + D * lateral * dt, -this.wide, this.wide); this.s += D * this.v * dt; if (act) { lateral = clamp((act.side - side1) / Math.max(dt, 1e-3), -12, 12); this.side = act.side; this.s = act.s; } W.at(this.s, this.side, this.p); this.fix *= Math.exp(-3.2 * dt); this.heading = this.p.heading + (D < 0 ? Math.PI : 0) - Math.atan2(lateral, Math.max(1.5, this.v)) + this.fix;
       const out = steer * D * this.side > 0 && Math.abs(this.side) > this.wide - 0.12; this.push = out ? this.push + dt : 0; if (this.push > 0.22 && W.roam > this.wide + 1.5 && !W.fence?.(this.s, Math.sign(this.side), STEPS)) this.leave();
     } else {
       // ---- in the open: he goes where he looks
@@ -129,11 +131,11 @@ export class Rider {
     const lift = W.name === 'valley' ? 0 : W.base(this.s + ds) - W.base(this.s - ds); this.grade = damp(this.grade, clamp((g1 - g0 - lift) / 1.8, -0.7, 0.7), 14, dt);
     let curve; if (this.free) curve = turnOf(this.heading - h0) / Math.max(dt, 1e-4) / Math.max(this.v, 1.6); else { W.at(this.s + 2.2 * D, this.side, _n); curve = turnOf(_n.heading - this.p.heading) / 2.2; } curve = this.curve = damp(this.curve, clamp(curve, -0.6, 0.6), this.free ? 7 : 30, dt);
     const loose = this.off * (0.4 + 0.6 * W.soft), rough = lerp(1, 0.35, this.wet); this.bump = damp(this.bump, (Math.sin(this.s * 9.1) * 0.35 + Math.sin(this.s * 23.7) * 0.25) * 0.006 * Math.min(1, this.v / 5) * (1 + loose * 2.2) * rough, 40, dt);
-    this.root.position.set(x, y + this.bump + this.hop * 0.25, z); this.root.rotation.set(0, this.heading, 0);
+    const air = act?.up ?? 0; this.root.position.set(x, y + this.bump * smooth(0.05, 0, air) + this.hop * 0.25 + air, z); this.root.rotation.set(0, this.heading, 0);
     const want = clamp((curve * this.v * this.v) / 9.81 + this.steerA * -0.10 * Math.min(1, this.v / 3), -0.42, 0.42); this.leanA = damp(this.leanA, want * this.of((o) => o.lean ?? 1), 4.5, dt);
     this.pitch = damp(this.pitch ?? 0, Math.atan(this.grade), 6, dt); this.stand = damp(this.stand, sprint && pedal ? 1 : 0, 4, dt); this.tuck = damp(this.tuck, smooth(6, 13, this.v), 2, dt); this.coast = damp(this.coast, pedal ? 0 : 1, 6, dt);
     this.ride.update(dt, this, curve); this.next?.update(dt, this, curve); const roll = this.v * dt / WHEEL; this.wr.rotation.x += roll; this.wf.rotation.x += roll;
-    if (pedal) this.phase += Math.max(this.v, 0.8) * dt / WHEEL / 2.55; const rock = Math.sin(this.phase) * 0.10 * this.stand; this.lean.rotation.set(this.pitch, 0, this.leanA + rock * (this.ride.o.pose ? 0 : 1), 'YXZ');
+    if (pedal) this.phase += Math.max(this.v, 0.8) * dt / WHEEL / 2.55; const rock = Math.sin(this.phase) * 0.10 * this.stand; this.lean.rotation.set(this.pitch + (act?.pitch ?? 0), act?.yaw ?? 0, this.leanA + rock * (this.ride.o.pose ? 0 : 1) + (act?.roll ?? 0), 'YXZ');
     this.steer.rotation.y = clamp(curve * 1.1 * 0.9 - this.steerA * 0.10 - rock * 0.8 + (this.v < 2 ? Math.sin(t * 2.1) * 0.05 * smooth(2, 0.3, this.v) : 0), -0.6, 0.6);
     this.pose(dt, t, curve); this.boot = clamp(this.boot + (this.rest && this.v < 0.05 && !this.next && this.ride.name === 'cycle' ? dt / 0.5 : -dt / 0.35)); if (this.boot > 0) stand(this, smooth(0, 1, this.boot), t);
   }
@@ -144,7 +146,17 @@ export class Rider {
     for (const B of this.bodies) { B.node.visible = B.o.suit ? this.morph > 0 : this.morph < 1; if (B.node.visible) this.sit(B, t); }
   }
   sit(B, t) {
-    const A = this.poseOf(this.ride, B, B.P[0], t), P = this.next && this.k > 0 ? mix(B.P[2], A, this.poseOf(this.next, B, B.P[1], t), this.k) : A; if (this.hop) { P.at.y += this.hop; for (const i of [0, 1]) { P.foot[i].p.y += this.hop * 0.8; P.hand[i].p.y += this.hop * 0.7; } } apply(B, P);
+    const A = this.poseOf(this.ride, B, B.P[0], t), P = this.next && this.k > 0 ? mix(B.P[2], A, this.poseOf(this.next, B, B.P[1], t), this.k) : A; if (this.hop) { P.at.y += this.hop; for (const i of [0, 1]) { P.foot[i].p.y += this.hop * 0.8; P.hand[i].p.y += this.hop * 0.7; } } B.last = P; if (this.act) this.stretch(B, P); else apply(B, P);
+  }
+  /** how far hands and feet are from where they should be, in centimetres: [hand, foot] */
+  loose(B = this.bodies.find((q) => q.node.visible)) { const P = B.last, g = B.rig, v = _s, d = (n, q) => g.now(n, v).distanceTo(q.p) * 100; return [Math.max(d('handL', P.hand[0]), d('handR', P.hand[1])), Math.max(d('footL', P.foot[0]), d('footR', P.foot[1]))]; }
+  /** the pose of a scene, as far as his arms and legs reach: nobody lets go of the bar */
+  stretch(B, P) {
+    const T = (B.t0 ??= P.t.slice()), at = (B.at0 ??= P.at.clone()); T.set(P.t); at.copy(P.at); let hip = 1, k = 1;
+    const off = (i) => { P.t.set(T); P.at.copy(at); perform(P, this.act, this.ride.o.pose, k, hip); apply(B, P); return this.loose(B)[i]; };
+    // first the hips, for the feet; then the back, for the hands
+    const find = (i, set) => { set(1); if (off(i) < 0.8) return; set(0); const most = Math.max(0.8, off(i) + 0.3); let a = 0, b = 1; for (let n = 0; n < 9; n++) { const m = (a + b) / 2; set(m); if (off(i) < most) a = m; else b = m; } set(a); off(i); };
+    find(1, (m) => { hip = m; }); find(0, (m) => { k = m; });
   }
   poseOf(ride, B, P, t) { return ride.o.pose ? sitOn(ride, B, P, this, t) : this.pedal(B, P, t); }
   /** on the bicycle: feet go round with the pedals, hands turn with the bar */
@@ -159,6 +171,14 @@ export class Rider {
     }
     return P;
   }
+}
+/** what a scene asks of his body, on top of how he sits. Hands and feet stay where the vehicle holds them.
+ * duck 0..1: flat over the bars; back -1..1: looks over his left (1) or right (-1) shoulder; stand 0..1: out of the saddle; crouch 0..1: low and ready, legs take the blow; lean -1..1: back or forwards; brace 0..1: shoulders up, head in; tilt -1..1: body leans to the right */
+function perform(P, a, sits, k, hip) {
+  const T = P.t, add = (i, x, y, z) => { T[i * 3] += x; T[i * 3 + 1] += y; T[i * 3 + 2] += z; }, room = (sits === 'drive' ? 0.45 : 1) * k, d = a.duck, b = a.back, c = a.crouch, e = a.brace, l = a.lean, y = b * k, seat = sits === 'drive' ? 0.2 : 1, rest = b * (1 - k);
+  P.at.y += (0.13 * a.stand + 0.05 * c - 0.02 * d) * seat * hip; P.at.z += (0.14 * a.stand - 0.10 * c - 0.09 * d + 0.03 * l) * seat * hip; P.at.x += 0.07 * a.tilt * room * hip;
+  add(0, (0.40 * d + 0.20 * c + 0.10 * a.stand + 0.16 * l) * room, 0.16 * y, -0.10 * a.tilt * room); add(1, (0.26 * d + 0.10 * c + 0.05 * e + 0.12 * l) * room, 0.20 * y, -0.10 * a.tilt * room); add(2, (0.16 * d + 0.06 * c + 0.06 * e + 0.09 * l) * room, 0.26 * y, -0.08 * a.tilt * room); add(3, (0.10 * d + 0.05 * e) * room, 0.24 * y, 0);
+  add(4, (-0.10 * d - 0.17 * c - 0.10 * a.stand - 0.18 * l) * room + 0.10 * e, 0.38 * b + 0.18 * rest, 0.10 * a.tilt * room); add(5, (-0.14 * d - 0.16 * c - 0.08 * a.stand - 0.16 * l) * room + 0.06 * e - 0.05 * Math.abs(b), 0.42 * b + 0.16 * rest, 0.10 * a.tilt * room);
 }
 /** how he waits: the bicycle leans a little against the leg that stands on the ground (metres, radians) */
 const STAND = { lean: 0.15, x: 0.055, y: -0.085, z: 0.20, hip: -0.03, back: 0.10, fx: 0.27, fz: 0.17 };

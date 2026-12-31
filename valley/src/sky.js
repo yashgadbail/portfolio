@@ -1,6 +1,7 @@
 // The sky is a photograph with its own light kept (Poly Haven, 8K); everything in the valley is lit by it.
 import * as THREE from 'three';
 import { SUN, HAZE, tex, U, upload } from './look.js';
+import { pmrem } from './breath.js';
 
 const AZ = 213.9 / 360;                                               // where the sun stands in the scanned picture
 const LIFT = 0.105;                                                   // the hills stand high here, so the low clouds are raised above them
@@ -24,7 +25,7 @@ export async function buildSky(scene, renderer) {
   s.frustumCulled = false; s.renderOrder = -10; s.layers.enable(1); scene.add(s);
 
   // light from all sides, taken from this very sky with a warm green floor under it
-  const pm = new THREE.PMREMGenerator(renderer), tmp = new THREE.Scene(), dome = s.clone(); dome.material = s.material.clone(); dome.material.uniforms.uSoft.value = 1; dome.material.uniforms.tSky.value = tex('sky'); dome.scale.setScalar(0.01); tmp.add(dome);
+  const pm = pmrem(renderer), tmp = new THREE.Scene(), dome = s.clone(); dome.material = s.material.clone(); dome.material.uniforms.uSoft.value = 1; dome.material.uniforms.tSky.value = tex('sky'); dome.scale.setScalar(0.01); tmp.add(dome);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(80, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.155, 0.055), fog: false })); floor.position.y = -2; tmp.add(floor);
   await upload(renderer, tex('sky')); await ahead(renderer, tmp);
   scene.environment = pm.fromScene(tmp, 0.02, 0.1, 100).texture; scene.environmentIntensity = 0.80;

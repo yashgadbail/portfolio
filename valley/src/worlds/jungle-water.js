@@ -1,6 +1,6 @@
 // The stream across the track: a skin of water that remembers what went through it. Wheels and feet push it, rings run to the banks and come back, foam and stirred mud drift off with the flow.
 import * as THREE from 'three';
-import { NOISE } from './base.js';
+import { NOISE, bite } from './base.js';
 import { U, HAZE_G, tex } from '../look.js';
 import { clamp, lerp, smooth } from '../noise.js';
 import { at } from '../land.js';
@@ -13,7 +13,7 @@ export class Water {
     this.w = w; this.g = g; this.live = !small; this.N = g.level > 0 ? 256 : 384; this.org = new THREE.Vector2(); this.src = []; this.due = 0; this.rain = 0; this.idle = 99; this.wheels = [0, 1, 2, 3].map(() => ({ p: new THREE.Vector3(), in: 0, was: 0, wet: 0 })); this.feet = new Map(); this.near = false;
     // ---- where there is water at all: depth (metres, red) and how much of the ground is stream bed (green), seen from above
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = -26; s <= 26; s += 4) for (let d = -FORD.reach - 6; d <= FORD.reach + 6; d += 6) { at(FORD.s + s, d, p); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); }
-    const M = 512, D = new Uint16Array(M * M * 2), H = THREE.DataUtils.toHalfFloat, W = x1 - x0, L = z1 - z0; this.box = [x0, z0, W, L]; for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const x = x0 + (i + 0.5) / M * W, z = z0 + (j + 0.5) / M * L, n = w.near(x, z), k = n.d < 60 ? stream(n.s, n.side, x, z)[0] : 0; D[(j * M + i) * 2] = H(k > 0.001 ? FORD.level - w.h(x, z) : -1); D[(j * M + i) * 2 + 1] = H(k); }
+    const M = 512, D = new Uint16Array(M * M * 2), H = THREE.DataUtils.toHalfFloat, W = x1 - x0, L = z1 - z0; this.box = [x0, z0, W, L]; this.soak = async () => { for (let j = 0; j < M; j++, await bite()) for (let i = 0; i < M; i++) { const x = x0 + (i + 0.5) / M * W, z = z0 + (j + 0.5) / M * L, n = w.near(x, z), k = n.d < 60 ? stream(n.s, n.side, x, z)[0] : 0; D[(j * M + i) * 2] = H(k > 0.001 ? FORD.level - w.h(x, z) : -1); D[(j * M + i) * 2 + 1] = H(k); } map.needsUpdate = true; };
     const map = new THREE.DataTexture(D, M, M, THREE.RGFormat, THREE.HalfFloatType); map.minFilter = map.magFilter = THREE.LinearFilter; map.needsUpdate = true; this.map = map;
     at(FORD.s, 0, p); const h = p.heading; this.c = new THREE.Vector3(p.x, FORD.level, p.z); this.flow = new THREE.Vector2(Math.cos(h), -Math.sin(h)).multiplyScalar(0.55);          // it runs from left to right
     this.u = { tRip: { value: null }, uOrg: { value: this.org }, tBed: { value: map }, uBox: { value: new THREE.Vector4(x0, z0, 1 / W, 1 / L) }, uLevel: { value: 0 }, uLive: { value: this.live ? 1 : 0 }, uFlow: { value: this.flow }, uTexel: { value: SPAN / this.N } };

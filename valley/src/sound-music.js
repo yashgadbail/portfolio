@@ -10,11 +10,14 @@ const JUNGLE = [[28, [52, 55, 59, 66]], [28, [52, 57, 61, 64]], [31, [50, 55, 59
 const SCRAP = [[33, [57, 60, 64, 71]], [29, [57, 60, 64, 69]], [36, [55, 60, 64, 67]], [31, [55, 59, 62, 69]], [26, [53, 57, 60, 64]], [29, [57, 60, 65, 67]], [33, [55, 60, 64, 69]], [31, [55, 60, 62, 67]]];
 const CITY = [[35, [54, 57, 61, 62]], [31, [54, 57, 59, 62]], [28, [55, 59, 62, 66]], [30, [52, 57, 59, 64]], [35, [54, 57, 62, 66]], [26, [54, 57, 61, 64]], [31, [54, 59, 62, 69]], [30, [52, 58, 61, 64]]];
 /** the tune itself, over the eight chords of the valley: [beat, note]. Whole only at the very end; before that he hears pieces of it */
-const THEME = [[[0, 66], [1.5, 69], [3, 71]], [[0, 74], [2.5, 73]], [[0, 71], [1.5, 74], [3, 69]], [[0, 69], [2, 64]], [[0, 66], [1.5, 73], [3, 71]], [[0, 71], [1, 69], [2.5, 67]], [[0, 67], [1.5, 71], [3, 76]], [[0, 74], [1.5, 73], [3, 69]]], UNDER = [[62, 61], [59, 62], [62, 66], [61, 59], [57, 61], [62, 59], [59, 64], [64, 61]];
+export const THEME = [[[0, 66], [1.5, 69], [3, 71]], [[0, 74], [2.5, 73]], [[0, 71], [1.5, 74], [3, 69]], [[0, 69], [2, 64]], [[0, 66], [1.5, 73], [3, 71]], [[0, 71], [1, 69], [2.5, 67]], [[0, 67], [1.5, 71], [3, 76]], [[0, 74], [1.5, 73], [3, 69]]], UNDER = [[62, 61], [59, 62], [62, 66], [61, 59], [57, 61], [62, 59], [59, 64], [64, 61]];
 /** the chord that carries him through the hole in the road, by the world on the other side */
 const OVER = { valley: [38, 50, 57, 62, 66], ocean: [45, 52, 57, 64], desert: [38, 45, 57, 62, 64], jungle: [40, 47, 55, 59, 66], scrap: [33, 45, 57, 60, 64], city: [35, 47, 54, 61, 62], cinema: [43, 50, 59, 62, 69] };
 /** how loud the piece is in each world */
 const LOUD = { valley: 0.94, ocean: 0.85, desert: 0.92, jungle: 0.80, scrap: 0.92, city: 0.92, cinema: 1.0 };
+
+/** the eight chords of a world */
+export const book = (world) => ({ ocean: OCEAN, desert: DESERT, jungle: JUNGLE, scrap: SCRAP, city: CITY })[world] ?? VALLEY;
 
 export class Score {
   constructor(S) { this.S = S; this.i = 0; this.next = 0; this.q = []; this.chord = VALLEY[0]; this.world = 'valley'; this.end = false; }
@@ -22,7 +25,7 @@ export class Score {
   /** a felt piano: soft hammer, few overtones. Two strings that are not quite in tune with each other; the filter takes the overtones away first */
   felt(n, t, v, len = 3.2, to) {
     const f = hz(n), k = this.S.shot(to ?? this.S.music, { t }), g = k.gain(0, k.out), l = k.filter('lowpass', Math.min(3800, f * 5), 0.7, g); t = k.t; l.frequency.setValueAtTime(Math.min(3800, f * 5), t); l.frequency.exponentialRampToValueAtTime(Math.min(1500, f * 1.8), t + len * 0.5); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.009); g.gain.exponentialRampToValueAtTime(Math.max(1e-5, v * 0.0015), t + len);
-    const c = this.S.c, W = (this.wood ??= [[0, 1, 0.05, 0.08], [0, 0.4, 0.23, 0.01]].map((a) => c.createPeriodicWave(new Float32Array(4), Float32Array.from(a), { disableNormalization: true }))); W.forEach((w, i) => { k.osc('sine', f * (i ? 1.0014 : 1), 0, len + 0.02, l).setPeriodicWave(w); }); k.done();
+    const c = this.S.c, W = (this.wood ??= [[0, 1, 0.05, 0.08], [0, 0.4, 0.23, 0.01]].map((a) => c.createPeriodicWave(new Float32Array(4), Float32Array.from(a), { disableNormalization: true }))); W.forEach((w, i) => { k.osc('sine', f * (i ? 1.0014 : 1), 0, len + 0.02, l).setPeriodicWave(w); }); k.done(); return k;
   }
   /** bowed or blown, depending on `stops` (which overtones, how loud) */
   pad(ns, t, len, v, stops, bright = 900, rise = 0.35) { const k = this.S.shot(this.S.music, { t }), l = k.filter('lowpass', bright), g = k.gain(0, k.out); t = k.t; l.connect(g); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + len * rise); g.gain.setValueAtTime(v, t + len * 0.72); g.gain.linearRampToValueAtTime(0, t + len * 1.22); const by = {}; for (const n of ns) for (const [m, a, d] of stops) { const o = k.osc(stops.saw ? 'sawtooth' : 'sine', hz(n) * m, 0, len * 1.25, (by[a] ??= k.gain(a, l))); o.detune.value = d; } k.done(); }
@@ -37,10 +40,12 @@ export class Score {
   fresh(to) { this.world = to; this.i = 0; this.end = false; this.at_ = 4; }
   /** he is suddenly somewhere else */
   jump(to, t) { this.q.length = 0; this.next = t + 1.2; this.fresh(to); }
+  /** once for every picture of a film scene */
+  film(q, t) { if (this.S.c) this.S.moods.at(t); }
   credits(t) { if (this.end) return; this.end = true; this.i = 0; this.q.length = 0; this.next = t + 0.7; }
   update(g, t) {
     const n = g.cross.now, S = this.S; S.to(S.music.gain, LOUD[this.world] * (1 - 0.6 * S.duck), 0.5);
-    if (!n || n.t > 5) { if (this.next < t - 0.1) this.next = t + 0.1; while (this.next < t + 0.6) { const w = this[this.world] ? this.world : 'valley'; this.next += this[w](g, this.next, this.i++); } }
+    if (S.opening?.on || S.scene && !S.moods.calm) { /* somebody else is playing */ } else if (!n || n.t > 5) { if (this.next < t - 0.1) this.next = t + 0.1; while (this.next < t + 0.6) { const w = this[this.world] ? this.world : 'valley'; this.next += this[w](g, this.next, this.i++); } }
     for (let k = 0; k < 6 && this.q.length && this.q[0][0] < t + (k ? 0.12 : 0.45); k++) this.q.shift()[1]();      // one a picture, more only if it is getting late
   }
   // ---------- the worlds. Each writes one bar at T and says how long it is

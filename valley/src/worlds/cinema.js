@@ -250,9 +250,9 @@ function panel(w, g) {
   const ui = g.story?.ui ?? document.getElementById('ui') ?? document.body, e = document.createElement('div'), shots = (g.quest?.photos ?? []).filter((o) => o?.canvas?.width); e.className = 'go cinema-go';
   const add = (text, plain, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = text; if (plain) b.className = 'plain'; b.onclick = (ev) => f(b, ev); b.onkeydown = (ev) => { if (ev.code === 'Space') ev.stopPropagation(); }; e.append(b); return b; };
   { const o = document.createElement('p'); o.textContent = 'Not the end. A balloon, a stage and a secret are still ahead.'; e.append(o); }
-  add('Ride on', false, () => { w.wanted = true; w.close(); });
-  if (g.quest.won.size < 6 && g.story?.trip) add('Find the missing relics', true, (b) => g.story.open(g.story.trip, b));
-  if (g.counter) add('Ticket counter', true, (b) => g.counter.open(b)); add('My work', true, (b) => g.story?.open(g.story.work, b)); if (shots.length) add('Save my photos', true, () => contact(shots).toBlob((o) => { const a = document.createElement('a'), url = URL.createObjectURL(o); a.href = url; a.download = 'my-ride.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 'image/jpeg', 0.92));
+  add('Ride on', false, () => { w.wanted = true; w.close(); }); if (g.story?.letter) add('Write to me', true, (b) => g.story.open(g.story.letter, b)).className = 'second';
+  if (g.quest.won.size < 6 && g.story?.trip) add('Find the missing relics', true, (b) => g.story.open(g.story.trip, b)).classList.add('long');
+  if (g.counter) add('Ticket counter', true, (b) => g.counter.open(b)); add('My work', true, (b) => g.story?.open(g.story.work, b)); if (shots.length) add('Save my photos', true, () => contact(shots).toBlob((o) => { const a = document.createElement('a'), url = URL.createObjectURL(o); a.href = url; a.download = 'my-ride.jpg'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }, 'image/jpeg', 0.92)).classList.add('long');
   ui.append(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('on'))); return e;
 }
 void SWAY; void material; void dress;
